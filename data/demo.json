@@ -1,0 +1,725 @@
+{
+  "source": "Illustrative demo",
+  "period": "Sample week 08",
+  "players": [
+    {
+      "id": "det-brown",
+      "name": "Amon-Ra St. Brown",
+      "position": "WR",
+      "team": "DET",
+      "opponent": "CHI",
+      "usage": 1,
+      "availability": 1,
+      "games": [
+        {
+          "week": 1,
+          "stats": {
+            "receiving_yards": 68,
+            "receptions": 6,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 2,
+          "stats": {
+            "receiving_yards": 83,
+            "receptions": 7,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 3,
+          "stats": {
+            "receiving_yards": 105,
+            "receptions": 9,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 4,
+          "stats": {
+            "receiving_yards": 72,
+            "receptions": 6,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 5,
+          "stats": {
+            "receiving_yards": 107,
+            "receptions": 9,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 6,
+          "stats": {
+            "receiving_yards": 89,
+            "receptions": 7,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 7,
+          "stats": {
+            "receiving_yards": 114,
+            "receptions": 10,
+            "receiving_tds": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "lar-nacua",
+      "name": "Puka Nacua",
+      "position": "WR",
+      "team": "LAR",
+      "opponent": "SEA",
+      "usage": 1,
+      "availability": 0.95,
+      "games": [
+        {
+          "week": 1,
+          "stats": {
+            "receiving_yards": 72,
+            "receptions": 6,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 2,
+          "stats": {
+            "receiving_yards": 88,
+            "receptions": 7,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 3,
+          "stats": {
+            "receiving_yards": 112,
+            "receptions": 9,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 4,
+          "stats": {
+            "receiving_yards": 76,
+            "receptions": 6,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 5,
+          "stats": {
+            "receiving_yards": 101,
+            "receptions": 8,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 6,
+          "stats": {
+            "receiving_yards": 84,
+            "receptions": 7,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 7,
+          "stats": {
+            "receiving_yards": 108,
+            "receptions": 9,
+            "receiving_tds": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "atl-robinson",
+      "name": "Bijan Robinson",
+      "position": "RB",
+      "team": "ATL",
+      "opponent": "TB",
+      "usage": 1,
+      "availability": 1,
+      "games": [
+        {
+          "week": 1,
+          "stats": {
+            "rushing_yards": 61,
+            "receiving_yards": 25,
+            "receptions": 4,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 2,
+          "stats": {
+            "rushing_yards": 76,
+            "receiving_yards": 30,
+            "receptions": 4,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 3,
+          "stats": {
+            "rushing_yards": 96,
+            "receiving_yards": 38,
+            "receptions": 6,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 4,
+          "stats": {
+            "rushing_yards": 66,
+            "receiving_yards": 26,
+            "receptions": 4,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 5,
+          "stats": {
+            "rushing_yards": 90,
+            "receiving_yards": 35,
+            "receptions": 5,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 6,
+          "stats": {
+            "rushing_yards": 74,
+            "receiving_yards": 30,
+            "receptions": 4,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 7,
+          "stats": {
+            "rushing_yards": 96,
+            "receiving_yards": 38,
+            "receptions": 6,
+            "rushing_tds": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "det-gibbs",
+      "name": "Jahmyr Gibbs",
+      "position": "RB",
+      "team": "DET",
+      "opponent": "CHI",
+      "usage": 1,
+      "availability": 1,
+      "games": [
+        {
+          "week": 1,
+          "stats": {
+            "rushing_yards": 59,
+            "receiving_yards": 23,
+            "receptions": 3,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 2,
+          "stats": {
+            "rushing_yards": 72,
+            "receiving_yards": 29,
+            "receptions": 4,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 3,
+          "stats": {
+            "rushing_yards": 92,
+            "receiving_yards": 36,
+            "receptions": 5,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 4,
+          "stats": {
+            "rushing_yards": 63,
+            "receiving_yards": 25,
+            "receptions": 4,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 5,
+          "stats": {
+            "rushing_yards": 88,
+            "receiving_yards": 35,
+            "receptions": 5,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 6,
+          "stats": {
+            "rushing_yards": 74,
+            "receiving_yards": 29,
+            "receptions": 4,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 7,
+          "stats": {
+            "rushing_yards": 95,
+            "receiving_yards": 37,
+            "receptions": 6,
+            "rushing_tds": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "buf-allen",
+      "name": "Josh Allen",
+      "position": "QB",
+      "team": "BUF",
+      "opponent": "MIA",
+      "usage": 1,
+      "availability": 1,
+      "games": [
+        {
+          "week": 1,
+          "stats": {
+            "passing_yards": 204,
+            "passing_tds": 2,
+            "passing_interceptions": 1,
+            "rushing_yards": 34,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 2,
+          "stats": {
+            "passing_yards": 250,
+            "passing_tds": 3,
+            "passing_interceptions": 0,
+            "rushing_yards": 42,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 3,
+          "stats": {
+            "passing_yards": 316,
+            "passing_tds": 1,
+            "passing_interceptions": 1,
+            "rushing_yards": 53,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 4,
+          "stats": {
+            "passing_yards": 217,
+            "passing_tds": 2,
+            "passing_interceptions": 0,
+            "rushing_yards": 36,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 5,
+          "stats": {
+            "passing_yards": 300,
+            "passing_tds": 3,
+            "passing_interceptions": 1,
+            "rushing_yards": 50,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 6,
+          "stats": {
+            "passing_yards": 251,
+            "passing_tds": 1,
+            "passing_interceptions": 0,
+            "rushing_yards": 42,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 7,
+          "stats": {
+            "passing_yards": 322,
+            "passing_tds": 2,
+            "passing_interceptions": 1,
+            "rushing_yards": 54,
+            "rushing_tds": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "phi-hurts",
+      "name": "Jalen Hurts",
+      "position": "QB",
+      "team": "PHI",
+      "opponent": "DAL",
+      "usage": 1,
+      "availability": 1,
+      "games": [
+        {
+          "week": 1,
+          "stats": {
+            "passing_yards": 180,
+            "passing_tds": 2,
+            "passing_interceptions": 1,
+            "rushing_yards": 30,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 2,
+          "stats": {
+            "passing_yards": 220,
+            "passing_tds": 3,
+            "passing_interceptions": 0,
+            "rushing_yards": 37,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 3,
+          "stats": {
+            "passing_yards": 279,
+            "passing_tds": 1,
+            "passing_interceptions": 1,
+            "rushing_yards": 46,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 4,
+          "stats": {
+            "passing_yards": 191,
+            "passing_tds": 2,
+            "passing_interceptions": 0,
+            "rushing_yards": 32,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 5,
+          "stats": {
+            "passing_yards": 257,
+            "passing_tds": 3,
+            "passing_interceptions": 1,
+            "rushing_yards": 43,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 6,
+          "stats": {
+            "passing_yards": 215,
+            "passing_tds": 1,
+            "passing_interceptions": 0,
+            "rushing_yards": 36,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 7,
+          "stats": {
+            "passing_yards": 276,
+            "passing_tds": 2,
+            "passing_interceptions": 1,
+            "rushing_yards": 46,
+            "rushing_tds": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "ari-mcbride",
+      "name": "Trey McBride",
+      "position": "TE",
+      "team": "ARI",
+      "opponent": "SF",
+      "usage": 1,
+      "availability": 1,
+      "games": [
+        {
+          "week": 1,
+          "stats": {
+            "receiving_yards": 54,
+            "receptions": 4,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 2,
+          "stats": {
+            "receiving_yards": 67,
+            "receptions": 6,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 3,
+          "stats": {
+            "receiving_yards": 84,
+            "receptions": 7,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 4,
+          "stats": {
+            "receiving_yards": 58,
+            "receptions": 5,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 5,
+          "stats": {
+            "receiving_yards": 86,
+            "receptions": 7,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 6,
+          "stats": {
+            "receiving_yards": 72,
+            "receptions": 6,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 7,
+          "stats": {
+            "receiving_yards": 92,
+            "receptions": 8,
+            "receiving_tds": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "lv-bowers",
+      "name": "Brock Bowers",
+      "position": "TE",
+      "team": "LV",
+      "opponent": "DEN",
+      "usage": 1,
+      "availability": 0.9,
+      "games": [
+        {
+          "week": 1,
+          "stats": {
+            "receiving_yards": 58,
+            "receptions": 5,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 2,
+          "stats": {
+            "receiving_yards": 71,
+            "receptions": 6,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 3,
+          "stats": {
+            "receiving_yards": 89,
+            "receptions": 7,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 4,
+          "stats": {
+            "receiving_yards": 61,
+            "receptions": 5,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 5,
+          "stats": {
+            "receiving_yards": 84,
+            "receptions": 7,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 6,
+          "stats": {
+            "receiving_yards": 70,
+            "receptions": 6,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 7,
+          "stats": {
+            "receiving_yards": 90,
+            "receptions": 8,
+            "receiving_tds": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cin-chase",
+      "name": "Ja\u2019Marr Chase",
+      "position": "WR",
+      "team": "CIN",
+      "opponent": "BAL",
+      "usage": 1,
+      "availability": 1,
+      "games": [
+        {
+          "week": 1,
+          "stats": {
+            "receiving_yards": 74,
+            "receptions": 6,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 2,
+          "stats": {
+            "receiving_yards": 91,
+            "receptions": 8,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 3,
+          "stats": {
+            "receiving_yards": 115,
+            "receptions": 10,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 4,
+          "stats": {
+            "receiving_yards": 79,
+            "receptions": 7,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 5,
+          "stats": {
+            "receiving_yards": 110,
+            "receptions": 9,
+            "receiving_tds": 1
+          }
+        },
+        {
+          "week": 6,
+          "stats": {
+            "receiving_yards": 92,
+            "receptions": 8,
+            "receiving_tds": 0
+          }
+        },
+        {
+          "week": 7,
+          "stats": {
+            "receiving_yards": 119,
+            "receptions": 10,
+            "receiving_tds": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "mia-achane",
+      "name": "De\u2019Von Achane",
+      "position": "RB",
+      "team": "MIA",
+      "opponent": "BUF",
+      "usage": 1,
+      "availability": 1,
+      "games": [
+        {
+          "week": 1,
+          "stats": {
+            "rushing_yards": 56,
+            "receiving_yards": 22,
+            "receptions": 3,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 2,
+          "stats": {
+            "rushing_yards": 68,
+            "receiving_yards": 27,
+            "receptions": 4,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 3,
+          "stats": {
+            "rushing_yards": 86,
+            "receiving_yards": 34,
+            "receptions": 5,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 4,
+          "stats": {
+            "rushing_yards": 59,
+            "receiving_yards": 23,
+            "receptions": 3,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 5,
+          "stats": {
+            "rushing_yards": 84,
+            "receiving_yards": 33,
+            "receptions": 5,
+            "rushing_tds": 1
+          }
+        },
+        {
+          "week": 6,
+          "stats": {
+            "rushing_yards": 70,
+            "receiving_yards": 28,
+            "receptions": 4,
+            "rushing_tds": 0
+          }
+        },
+        {
+          "week": 7,
+          "stats": {
+            "rushing_yards": 90,
+            "receiving_yards": 36,
+            "receptions": 5,
+            "rushing_tds": 1
+          }
+        }
+      ]
+    }
+  ]
+}
