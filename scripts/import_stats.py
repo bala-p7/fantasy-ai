@@ -1,6 +1,8 @@
 """Import one NFL regular season into the local analyzer."""
 from collections import defaultdict
 import argparse
+import gzip
+import subprocess
 import csv
 import io
 import json
@@ -84,7 +86,8 @@ def roster_directory(rows, year):
 
 def collect(rows, year, players=None):
     required = {"season", "week", "season_type", "position", "player_id",
-                "player_display_name", "team", *STATS, *FUMBLES}
+                "player_display_name", "team", "opponent_team", "attempts", "completions", "targets",
+                "sacks_suffered", "carries", *STATS, *FUMBLES}
     missing = required.difference(rows.fieldnames or [])
     if missing:
         raise ValueError(f"Missing weekly stats columns: {', '.join(sorted(missing))}")
@@ -105,9 +108,13 @@ def collect(rows, year, players=None):
         stats["fumbles_lost"] = sum(number(row, field) for field in FUMBLES)
         game = {"week": int(row["week"]), "team": row["team"], "stats": stats,
                 "opponent": row.get("opponent_team"), "position": row["position"]}
-        for field in ("targets", "carries"):
+        for field in ("attempts", "completions", "sacks_suffered", "targets", "carries"):
             if row.get(field) not in (None, "", "NA"):
                 game[field] = number(row, field)
+        if row.get("routes_run") not in (None,"","NA") and row.get("team_dropbacks") not in (None,"","NA"):
+            drops = number(row,"team_dropbacks")
+            if drops > 0:
+                game["routeShare"] = min(1, number(row,"routes_run") / drops)
         player["games"].append(game)
     if len(players) < 2:
         raise ValueError("At least two supported players with regular-season games are required.")
@@ -141,9 +148,11 @@ def import_workload(catalog, snaps):
         if not player or (team, week) not in totals or row["offense_pct"] in ("", "NA"):
             continue
         game = games.get((player["id"], week))
-        if game is None and float(row["offense_snaps"]) > 0 and player["position"] in ("QB", "RB", "WR", "TE"):
+        position = next((r["position"] for r in player.get("rosterHistory", [])
+                         if r["week"] == week and r["team"] == team), row["position"])
+        if game is None and float(row["offense_snaps"]) > 0 and position in ("QB", "RB", "WR", "TE"):
             # A player can play offensive snaps without recording a box-score stat.
-            game = {"week": week, "team": team, "stats": {}, "position": player["position"],
+            game = {"week": week, "team": team, "stats": {}, "position": position,
                     "opponent": row["opponent"], "targets": 0, "carries": 0}
             player["games"].append(game)
             games[player["id"], week] = game
@@ -174,12 +183,49 @@ def set_matchups(catalog, schedule, today):
         teams.update((home, away))
         if int(row["week"]) == week:
             opponents.update({home: away, away: home})
+    eastern = ZoneInfo("America/New_York")
+    catalog["schedule"] = [{"week": int(r["week"]), "home": r["home_team"], "away": r["away_team"],
+                            "kickoff": datetime.fromisoformat(r["gameday"] + "T" + (r["gametime"] or "00:00"))
+                            .replace(tzinfo=eastern).astimezone(timezone.utc).isoformat()} for r in fixtures]
     catalog["projectionWeek"] = week
-    catalog["modelVersion"] = 3
+    catalog["modelVersion"] = 5
     for player in catalog["players"]:
         team = player["team"]
         player["opponent"] = opponents.get(team)
         player["bye"] = week is not None and team in teams and team not in opponents
+
+
+def import_scoring_opportunities(catalog, rows):
+    games = {(p["id"], g["week"]): g for p in catalog["players"] for g in p["games"]}
+    coverage = set()
+    plays = defaultdict(int)
+    for r in rows:
+        if r["season_type"] != "REG" or r["season"] != str(catalog["season"]) or not r["posteam"]:
+            continue
+        kind = r["play_type"]
+        if kind == "no_play" or r["two_point_attempt"] in ("1", "1.0"):
+            continue
+        if kind not in ("run", "pass", "qb_kneel", "qb_spike") and r["aborted_play"] not in ("1", "1.0"):
+            continue
+        week = int(r["week"])
+        key = (r["posteam"], week)
+        coverage.add(key)
+        plays[key] += 1
+        if r["yardline_100"] in ("", "NA"):
+            continue
+        distance = float(r["yardline_100"])
+        for id_field, limit, metric, td in (("rusher_player_id", 5, "goalCarries", "rush_touchdown"),
+                                           ("receiver_player_id", 20, "redTargets", "pass_touchdown")):
+            g = games.get((r[id_field], week))
+            if g is not None and distance <= limit:
+                g[metric] = g.get(metric, 0) + 1
+                if r[td] in ("1", "1.0"):
+                    g[metric + "TD"] = g.get(metric + "TD", 0) + 1
+    for g in games.values():
+        if (g["team"], g["week"]) in coverage:
+            g["teamPlays"] = plays[g["team"], g["week"]]
+            for key in ("goalCarries", "goalCarriesTD", "redTargets", "redTargetsTD"):
+                g.setdefault(key, 0)
 
 
 def download(url, timeout=45):
@@ -203,11 +249,19 @@ def add_current_context(catalog, season):
     records = feed("https://api.sleeper.app/v1/players/nfl")
     by_id = {p["gsis_id"]: p for p in records.values() if p.get("gsis_id")}
     base = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/"
-    news = feed(base + "news").get("articles", [])
+    try:
+        news = feed(base + "news?limit=50").get("articles", [])
+    except (OSError, ValueError):
+        news = []
+    catalog["articles"] = [{"text": a.get("headline", "") + ". " + (a.get("description") or ""),
+                            "published": a.get("published"), "url": a.get("links", {}).get("web", {}).get("href"),
+                            "teams": [c.get("team", {}).get("abbreviation") for c in a.get("categories", []) if c.get("team")]}
+                           for a in news if a.get("headline")]
     for player in catalog["players"]:
         record = by_id.get(player["id"], {})
         if record.get("team"):
             player["team"] = {"LAR": "LA", "WSH": "WAS", "JAC": "JAX"}.get(record["team"], record["team"])
+        player["depth"] = record.get("depth_chart_order")
         status = record.get("injury_status")
         if status:
             player["injury"] = status
@@ -221,6 +275,30 @@ def add_current_context(catalog, season):
     catalog["source"] += f" · Sleeper and ESPN as of {stamp}"
 
 
+def add_team_history(catalog, snapshot, source):
+    """Cache played-for teams by season, using GSIS IDs rather than player names."""
+    cached = json.loads(snapshot.read_text()).get("teamHistory", {}) if snapshot.exists() else {}
+    history = {}
+    for year in range(catalog["season"]-5, catalog["season"]):
+        key = str(year)
+        if key in cached:
+            history[key] = cached[key]
+            continue
+        teams = defaultdict(set)
+        try:
+            with source(None, f"stats_player/stats_player_week_{year}.csv") as stream:
+                for r in csv.DictReader(stream):
+                    if r.get("season_type") == "REG" and r.get("player_id") and r.get("team"):
+                        teams[r["player_id"]].add(r["team"])
+        except (OSError, ValueError) as error:
+            print(f"Former-team coverage missing for {year}: {error}", file=sys.stderr)
+            continue
+        history[key] = {pid: sorted(ts) for pid,ts in teams.items()}
+    catalog["teamHistory"] = history
+    for p in catalog["players"]:
+        p["priorTeams"] = sorted({t for season in history.values() for t in season.get(p["id"], [])})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     today = datetime.now(ZoneInfo("America/New_York")).date()
@@ -228,16 +306,17 @@ def main():
     parser.add_argument("--csv", type=Path, help="Read a downloaded weekly stats CSV.")
     parser.add_argument("--rosters-csv", type=Path, help="Read a downloaded weekly roster CSV.")
     parser.add_argument("--snaps-csv", type=Path)
+    parser.add_argument("--plays-gz", type=Path)
     parser.add_argument("--schedule-csv", type=Path)
     parser.add_argument("--current-context", action="store_true")
-    parser.add_argument("--if-stale", action="store_true", help="Skip if already refreshed today.")
+    parser.add_argument("--if-stale", action="store_true", help="Skip a current snapshot less than four hours old.")
     args = parser.parse_args()
     snapshot = DATA / "imported.json"
     if args.if_stale and snapshot.exists():
         cached = json.loads(snapshot.read_text())
-        if cached.get("modelVersion") == 3 and cached.get("season") == args.season and cached.get("updatedAt"):
+        if cached.get("modelVersion") == 5 and cached.get("season") == args.season and cached.get("updatedAt"):
             refreshed = datetime.fromisoformat(cached["updatedAt"]).astimezone(ZoneInfo("America/New_York"))
-            if refreshed.date() == today:
+            if refreshed.date() == today and datetime.now(timezone.utc) - refreshed < timedelta(hours=4):
                 return
     base = "https://github.com/nflverse/nflverse-data/releases/download/"
     def source(path, asset):
@@ -251,12 +330,52 @@ def main():
         catalog = collect(csv.DictReader(stream), args.season, players)
     with source(args.snaps_csv, f"snap_counts/snap_counts_{args.season}.csv") as stream:
         import_workload(catalog, csv.DictReader(stream))
+    try:
+        with (args.plays_gz.open("rb") if args.plays_gz else download(
+                base + f"pbp/play_by_play_{args.season}.csv.gz")) as raw:
+            with gzip.open(raw, "rt") as rows:
+                import_scoring_opportunities(catalog, csv.DictReader(rows))
+    except OSError as error:
+        print(f"Play-by-play unavailable, using weekly TD rates: {error}", file=sys.stderr)
     if args.current_context:
         add_current_context(catalog, args.season)
     with (args.schedule_csv.open() if args.schedule_csv else io.TextIOWrapper(
             download("https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"))) as stream:
         set_matchups(catalog, csv.DictReader(stream), today)
+    add_team_history(catalog, snapshot, source)
     catalog["updatedAt"] = datetime.now(timezone.utc).isoformat()
+    import projections
+    articles = catalog.pop("articles", [])
+    catalog["events"] = []
+    if articles and catalog["projectionWeek"]:
+        payload = {"articles": articles, "week": catalog["projectionWeek"], "season": catalog["season"],
+                   "schedule": catalog["schedule"], "players": [{k: p.get(k) for k in
+                   ("id", "name", "team", "position", "availability", "depth")} for p in catalog["players"]
+                   if p["position"] in projections.PRIORS]}
+        try:
+            extraction = subprocess.run(["node", str(DATA.parent / "scripts/news.mjs")],
+                                        input=json.dumps(payload), text=True, capture_output=True, timeout=150, check=True)
+            catalog["events"] = json.loads(extraction.stdout)
+            print(extraction.stderr.strip(), file=sys.stderr)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            print("News extraction unavailable. Using neutral reporting.", file=sys.stderr)
+    archive = {}
+    if snapshot.exists():
+        previous = json.loads(snapshot.read_text())
+        if previous.get("season") == catalog["season"]:
+            archive = previous.get("pregameArchive", {})
+    if args.current_context:
+        stamp = datetime.now(timezone.utc)
+        for fixture in catalog["schedule"]:
+            if fixture["week"] != catalog["projectionWeek"] or stamp >= datetime.fromisoformat(fixture["kickoff"]):
+                continue
+            for team in (fixture["home"], fixture["away"]):
+                members = {p["id"]: {k: p.get(k) for k in ("position","availability","depth")} for p in catalog["players"]
+                           if p["team"] == team and p["position"] in projections.PRIORS}
+                archive[f"{fixture['week']}/{team}"] = {"capturedAt": stamp.isoformat(), "roster": members,
+                    "events": [e for e in catalog["events"] if e["playerId"] in members]}
+    catalog["pregameArchive"] = archive
+    projections.populate(catalog)
     with NamedTemporaryFile("w", dir=DATA, delete=False, encoding="utf8") as dest:
         json.dump(catalog, dest, allow_nan=False)
     Path(dest.name).replace(DATA / "imported.json")

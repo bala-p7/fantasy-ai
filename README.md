@@ -1,52 +1,36 @@
 # Fieldwork — CSCE 289 Fantasy Sim
 
-Fieldwork compares weekly start/sit options and trade packages. The local server checks for a current NFL snapshot on startup. Until the first successful import, it serves ten clearly labeled demo players.
-
-## Run from VS Code
-
-Open the repository in VS Code, then run these commands in its terminal with Node.js 22 or newer.
+Fieldwork compares NFL start/sit decisions and weekly trade packages in Standard, Half PPR, and PPR leagues. Node 22+, Python 3.9+, and an internet connection are needed for live refreshes.
 
 ```sh
 npm ci
+npm run data:refresh
 npm run dev
 ```
 
-Open the local URL Vite prints. Both the React app and its Node API run on that address. Select two players and a scoring format. Then switch to Trade analyzer and add a player to either package. Every change recalculates the recommendation.
+Set `OPENAI_API_KEY` in the local, Git-ignored `.env` to enable reporting extraction. `OPENAI_MODEL` overrides the default model. Missing news or failed extraction gives a neutral reporting adjustment. The optional **Explain decision** button uses the same configuration.
 
-## Follow one decision through the repo
+## Follow a projection
 
-1. **Collect the data.** The API reads weekly game logs from `data/demo.json` or the snapshot produced by `scripts/import_stats.py`. Each record carries the team, position, usage multiplier, and availability probability. The live context option also attaches available injury, opponent, and news information.
-2. **Select the scenario.** The React and TypeScript interface in `src/main.tsx` requests the catalog from `GET /api/players`. It sends the selected IDs, comparison mode and league scoring to `POST /api/analyze`. Tailwind utilities and `src/style.css` control the responsive layout.
-3. **Project the points.** In `server/analyze.js`, passing yards earn 0.04 points, rushing and receiving yards 0.1, passing TDs 4, and rushing or receiving TDs 6. Interceptions thrown and lost fumbles each cost 2. Each catch earns 0, 0.5, or 1 depending on league format. The projection is (0.60 × last three recorded games’ average + 0.40 × all recorded games’ average) × usage × availability. With fewer than three games, all available games enter the recent average.
-4. **Compare the options.** Start/sit favors the higher weekly projection. A trade compares the incoming weekly sum with the outgoing weekly sum. Each player’s position rank is relative to the loaded catalog. Multi-player totals assume all players contribute. Bench depth, keeper value, replacement players, and rest-of-season schedules are outside the calculation.
-5. **Explain the result.** The API in `server/api.js` returns the verdict, component averages, rank, point difference, and uncertainty notes. With a model key configured, **Explain decision** sends that computed evidence to the model for a short explanation. If the model is unavailable, the API returns the local explanation. Open **Assumptions and uncertainty** to inspect the context.
-6. **Serve the app.** `vite.config.js` mounts the API in Vite for both local development and build preview. Data is read-only during analysis, so this version uses JSON snapshots and needs no database setup.
+1. `scripts/import_stats.py` joins nflverse regular-season rosters and player box scores on GSIS ID. It joins snap counts using PFR ID, team and week. Play-by-play supplies offensive plays, carries inside the five and targets inside the twenty. Games with offensive participation and zero opportunities count. The Tuesday–Monday NFL schedule determines opponents and byes. Sleeper supplies the existing availability flag. Out, IR, PUP and Sus mean zero. All other injury statuses mean one.
+2. `scripts/projections.py` estimates team plays, attempts, carries and targetable attempts from previous weeks. The remaining plays cover sacks and other outcomes. The most recent four active games get 4:3:2:1 weights, newest first. Opportunity shares blend those rates 65/35 with the earlier season. Efficiency uses 35/65. Each rate uses weighted numerator and denominator totals and configurable pseudo-opportunity strengths. Sparse touch histories use participation trends. Workload and efficiency have separate priors.
+3. For every historical opponent, the defense calculation first estimates what that offense and position group would produce from its earlier games. It pools actual and expected totals, compares their rates, then shrinks the ratio with six games of prior weight (18 for TDs). Each factor is bounded to 0.80–1.20. Receiving yards per catch, rushing yards per carry, target share and TD rates have separate factors. With fewer than three position games, broader efficiency rates are used when available. Unsupported position target-share factors are neutral.
+4. `scripts/news.mjs` passes timestamped ESPN excerpts, upcoming fixtures and relevant roster IDs to the configured LLM during a refresh. The backend validates IDs, excerpts, dates, source URLs and typed fields. A confirmed absence must agree with Sleeper. Duplicate reports collapse before scoring. Distinct ordinary role reports change only a supported share, by at most 10%, tapered when games since the report already reflect it. A confirmed new starting QB can inherit an available benched QB’s attempts toward a 90% starter share. For absences, the model redistributes only represented work among teammates, using prior splits without the missing player, then participation or depth. A sourced beneficiary can change the redistribution weights.
+5. Player workloads and an explicit residual bucket reconcile to the team totals at every stage. QB and receiving estimates are reconciled to common team completions, yards and passing touchdowns. The atomic JSON snapshot contains four scoring-independent stat lines per player. `GET /api/players` omits internal stage data. `POST /api/analyze` uses the existing league scorer and returns the existing fields plus an optional additive breakdown. Its rounded differences follow baseline, matchup, overall narrative, then personal availability. Active beneficiaries receive credit for vacated opportunities once under Narrative. The 0–100 score summarizes the net change in PPR points relative to the matchup projection (two-point denominator floor, 50 neutral, 2.5 score units per percentage point). The adjacent point impact uses the selected scoring format. Former-team games use a provisional 1% yardage uplift, based on this season and up to five prior seasons of nflverse logs. An in-season QB or pass catcher acquired from another team can change passing-game efficiency for teammates. This compares prior-team yards per attempt or target with the receiving team’s earlier rate, scaled by expected role and tapered to zero over four games. Per-player narrative yardage modifiers are capped at ±6%. These contextual weights are experimental. A bye produces zero points.
 
-## Import real NFL data
+The server checks on startup and hourly for a stale snapshot. A new Eastern calendar date or a four-hour-old snapshot triggers a refresh. Reopening the webpage fetches the new catalog. If an import fails, the previous complete snapshot remains available. Before a live import, the labeled demo uses its original projection logic.
 
-Run `npm run data:refresh` to download the current season with Sleeper injury status and ESPN matchup/news context. Python 3.9+ and an internet connection are required. Reload the page after import. The source line gives the catalog size, coverage week and successful refresh time.
+## Coverage and validation
 
-The importer reads nflverse weekly rosters for all positions, saves weekly team and roster status, and joins regular-season box scores by player ID. Search a picker by name, team abbreviation or position. Players without game logs and positions outside QB/RB/WR/TE remain visible with an explanation when selected. Only eligible players enter rankings and recommendations.
-
-To import another season, run `python3 scripts/import_stats.py 2025`. For downloaded CSV files, supply both `--rosters-csv PATH` and `--csv PATH`. A successful run atomically replaces `data/imported.json`. A failed import leaves the last successful snapshot available. The server startup refresh and scheduled refresh use `--if-stale` to skip a current-season snapshot already refreshed today.
-
-Historical imports use neutral usage and availability. Current context joins Sleeper injury status to player IDs. Out, IR, PUP, and suspended statuses set availability to zero. Other or missing statuses retain the neutral assumption of one. ESPN opponents and headlines provide context for the explanation.
-
-## Enable the optional model
-
-Create an ignored `.env` file in the repo root, add the following values, and restart Vite. The key stays server-side. Model calls occur only when you click **Explain decision**.
-
-```dotenv
-OPENAI_API_KEY=your-key
-OPENAI_MODEL=gpt-4o-mini
-```
-
-## Check the app
+Route participation requires routes run and team dropbacks. The standard weekly file currently omits these fields, so snaps stand in. Without play-by-play coverage the model uses shrunk historical touchdown rates and box-score attempts, carries and sacks for plays. When neither depth nor active-game evidence is available, the player is outside live projections. Historical imports omit live injury and news context.
 
 ```sh
 npm test
 npm run build
-npm start
+npm run backtest
+npm run backtest -- "Half PPR"
 ```
 
-The tests cover scoring formats, recent-game weighting, availability, trade direction, ties, and invalid selections. The build type-checks the UI and writes the production assets to `dist/`. The final command previews those assets with the local API.
+The walk-forward report gives weekly and pooled MAE by position. It evaluates active player-games with earlier history, starts at Week 2, and excludes the current slate. Team assignment comes from earlier roster records. Each held-out week uses earlier weeks only. Season-end corrections in provider files are possible. Refreshes retain the latest pre-kickoff availability, roster, and validated reporting per team/week. The backtest uses those archives where available. Weeks before collection began use neutral news and availability. A full-model historical column with those fallbacks does not measure the predictive value of news or injury redistribution.
+
+For offline NFL data, pass the season plus `--csv`, `--rosters-csv`, `--snaps-csv`, `--schedule-csv` and `--plays-gz` to the importer. Add `--current-context` only for the current season.

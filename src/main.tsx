@@ -7,7 +7,12 @@ import PlayerPicker from './PlayerPicker'
 import { buildPlayerIndex, type Player } from './playerSearch'
 
 type Catalog = { projectionWeek?: number | null; updatedAt?:string; aiEnabled:boolean; source:string; period:string; players:Player[] }
-type Projection = Player & { rank:number; positionCount:number; recent:number; season:number; points:number; usage:number; availability:number; history:{week:number; points:number}[] }
+type Breakdown = {
+  narrativeScore?:number; narrativeReasons?:string[]
+  baseline:number; matchupImpact:number; roleImpact:number; availabilityImpact:number
+  events:{source:string; url:string; published:string; excerpt:string}[]
+}
+type Projection = Player & { breakdown?:Breakdown; rank:number; positionCount:number; recent:number; season:number; points:number; usage:number; availability:number; history:{week:number; points:number}[] }
 type Result = { sides:Projection[][]; totals:number[]; delta:number; title:string; explanation:string; notes:string[]; explanationSource:string }
 type Mode = 'start' | 'trade'
 
@@ -171,8 +176,25 @@ function Workspace({catalog}:{catalog:Catalog}) {
       </section></div>
       {!result && !error && <section className="panel evidence evidence-loading" aria-hidden="true"><h2>Projection breakdown</h2><div/><div/></section>}
       {result&&<section className="panel evidence"><div className="sectionhead"><h2>Projection breakdown</h2><span className="meta">{format.toUpperCase()} · POINTS PER GAME</span></div>
-      <div className={'scroll' + (recalculating ? ' awaiting' : '')}><table><thead><tr>{['Player','Season avg','Last 3 avg','Usage','Availability','Projection'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{result.sides.flat().map(p=><tr key={p.id}><td>{p.name} <small title="Rank among same-position players in this catalog">{p.position} {p.rank}/{p.positionCount}</small></td><td>{p.season.toFixed(2)}</td><td>{p.recent.toFixed(2)}</td><td>{p.usage.toFixed(2)}×</td><td>{Math.round(100*p.availability)}%</td><td><b>{p.points.toFixed(2)}</b></td></tr>)}</tbody></table></div>
-      <details className={recalculating ? 'awaiting' : ''}><summary>Assumptions and uncertainty</summary><p>Recent games count for 60% and the season average counts for 40%. Usage and availability scale the result.</p>{result.notes.map(n=><p key={n}>{n}</p>)}</details></section>}
+      <div className={'scroll' + (recalculating ? ' awaiting' : '')}><table><thead><tr>
+        {(result.sides[0][0].breakdown
+          ? ['Player','Baseline','Matchup','Narrative','Availability','Projection']
+          : ['Player','Season avg','Last 3 avg','Usage','Availability','Projection']).map(t=><th key={t}>{t}</th>)}
+      </tr></thead><tbody>{result.sides.flat().map(p=><tr key={p.id}>
+        <td>{p.name} <small title="Rank among same-position players in this catalog">{p.position} {p.rank}/{p.positionCount}</small></td>
+        {p.breakdown ? <><td>{p.breakdown.baseline.toFixed(2)}</td>
+          {[p.breakdown.matchupImpact,p.breakdown.roleImpact,p.breakdown.availabilityImpact].map((v,i)=>
+            <td key={i}>{i === 1 && p.breakdown?.narrativeScore !== undefined && <b>{p.breakdown.narrativeScore}/100 · </b>}{v > 0 ? '+' : ''}{v.toFixed(2)}</td>)}</>
+          : <><td>{p.season.toFixed(2)}</td><td>{p.recent.toFixed(2)}</td><td>{p.usage.toFixed(2)}×</td><td>{Math.round(100*p.availability)}%</td></>}
+        <td><b>{p.points.toFixed(2)}</b></td></tr>)}</tbody></table></div>
+      <details className={recalculating ? 'awaiting' : ''}><summary>Assumptions and uncertainty</summary>
+        {result.sides[0][0].breakdown ? <>
+          <p>Workload emphasizes the last four active games. Efficiency emphasizes earlier games. Matchups compare each defense with its previous opponents’ expected production.</p>
+          <p>Narrative is scored from 0 to 100. A score of 50 is neutral. The signed points show the effect in your scoring format. Availability accounts for a player missing their own game.</p>
+          {result.sides.flat().map(p => p.breakdown?.narrativeReasons?.map(reason => <p key={p.id+reason}><b>{p.name}</b> · {reason}</p>))}
+          {result.sides.flat().map(p => p.breakdown?.events.map((e,i) => <p key={p.id+i}>{p.name} · {e.excerpt} <a href={e.url} target="_blank" rel="noreferrer">{e.source} · {new Date(e.published).toLocaleDateString()}</a></p>))}
+        </> : <p>Sample projections blend recent and season points, then apply usage and availability.</p>}
+        {result.notes.map(n=><p key={n}>{n}</p>)}</details></section>}
       <small className="source comparison-source">Data source · {catalog.source}{catalog.updatedAt && <> · Refreshed {new Date(catalog.updatedAt).toLocaleString()}</>}</small>
     </main>
   </>
