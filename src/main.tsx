@@ -9,6 +9,59 @@ import { buildPlayerIndex, type Player } from './playerSearch'
 type Catalog = { projectionWeek?: number | null; updatedAt?:string; aiEnabled:boolean; source:string; period:string; players:Player[] }
 type Projection = Player & { rank:number; positionCount:number; recent:number; season:number; points:number; usage:number; availability:number; history:{week:number; points:number}[] }
 type Result = { sides:Projection[][]; totals:number[]; delta:number; title:string; explanation:string; notes:string[]; explanationSource:string }
+function comparisonTone(difference: number) {
+  return difference > 0 ? ' ahead' : difference < 0 ? ' behind' : ''
+}
+
+function percentageChange(difference: number, baseline: number) {
+  if (difference === 0) return '0%'
+  if (baseline <= 0) return null
+  return (Math.abs(difference) / baseline).toLocaleString(undefined, {
+    style: 'percent', maximumFractionDigits: 1,
+  })
+}
+
+function RecentGames({sides}: {sides: Projection[][]}) {
+  const players = sides.flat().map(player => ({player, games: player.history.slice(-3)}))
+  const scores = players.flatMap(({games}) => games.map(game => game.points))
+  const min = Math.min(0, ...scores)
+  const max = Math.max(0, ...scores)
+  const range = max - min || 1
+  const percent = (points: number) => (points - min) / range * 100
+
+  return <section className="recent-games" aria-labelledby="recent-games-heading">
+    <h3 id="recent-games-heading">Last 3 recorded games</h3>
+    <p className="recent-games-legend">Green is above and red is below the other selected players’ average that week. When no one else played, the bar uses the player’s season average.</p>
+    <div className="recent-games-grid">
+      {players.map(({player, games}, playerIndex) => <div className="recent-games-card" key={player.id}>
+        <h4>{player.name} <small>{player.position}</small></h4>
+        <ol>
+          {games.map(({week, points}, index) => {
+            const peers = players.filter(entry => entry.player.id !== player.id)
+              .flatMap(entry => entry.player.history.filter(game => game.week === week).map(game => game.points))
+            const baseline = peers.length ? peers.reduce((sum, score) => sum + score, 0) / peers.length : player.season
+            const tone = comparisonTone(Math.round((points - baseline) * 100))
+            const basis = peers.length ? 'other selected players that week' : 'own season average'
+            const comparison = (tone === ' ahead' ? 'Above' : tone === ' behind' ? 'Below' : 'Even with') + ' ' + basis
+            return <li key={week} title={comparison}>
+            <span>Week {week}</span>
+            <div className="recent-games-track" aria-hidden="true">
+              <span className="recent-games-zero" style={{bottom: percent(0) + '%'}} />
+              <span className={'recent-games-bar' + (points < 0 ? ' negative' : '') + tone}
+                style={{
+                  bottom: percent(Math.min(0, points)) + '%',
+                  height: Math.abs(points) / range * 100 + '%',
+                  animationDelay: (playerIndex * 65 + index * 90) + 'ms',
+                }} />
+            </div>
+            <strong>{points.toFixed(2)}<span className="sr-only"> points, {comparison}</span></strong>
+          </li>})}
+        </ol>
+      </div>)}
+    </div>
+  </section>
+}
+
 type Mode = 'start' | 'trade'
 
 async function read<T>(url:string, options?:RequestInit):Promise<T> {
@@ -53,7 +106,7 @@ function ProjectedScore({points}:{points:number}) {
 }
 
 function Workspace({catalog}:{catalog:Catalog}) {
-  const [mode, setMode] = useState<Mode>('start')
+  const [mode, setMode] = useState<Mode>(() => location.hash === '#trade' ? 'trade' : 'start')
   const [format, setFormat] = useState('PPR')
   const [sides, setSides] = useState<string[][]>([...catalog.players].sort((a,b)=>Number(!!a.issue)-Number(!!b.issue)).slice(0,2).map(p=>[p.id]))
   const index = useMemo(() => buildPlayerIndex(catalog.players), [catalog])
@@ -76,20 +129,40 @@ function Workspace({catalog}:{catalog:Catalog}) {
       .finally(()=>{if(!controller.signal.aborted) setPending(false)})
     return ()=>controller.abort()
   },[sides,mode,format,request,explain])
+  const tradePoints = result?.sides.flat().map(player => player.points) ?? []
+  const tradeMin = Math.min(0, ...tradePoints)
+  const tradeRange = (Math.max(0, ...tradePoints) - tradeMin) || 1
+  const edgePercent = result ? percentageChange(result.delta, mode === 'trade' ?
+    result.totals[0] : Math.min(...result.totals)) : null
   const recalculating = pending && !explain
 
-  function changeMode(value:Mode) {
-    if (value === mode) return
-    setAdding(null); setExplain(false); setMode(value)
-    if (value==='start') setSides(sides.map(side=>side.slice(0,1)))
-  }
+  useEffect(() => {
+    function navigate() {
+      const nextMode = location.hash === '#trade' ? 'trade' : 'start'
+      if (nextMode === mode) return
+      setAdding(null)
+      setExplain(false)
+      setMode(nextMode)
+      if (nextMode === 'start') setSides(current => current.map(side => side.slice(0, 1)))
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [mode])
   function replaceSide(index:number, players:string[]) {
     setExplain(false); setSides(sides.map((side,i)=>i===index?players:side))
   }
   return <>
-    <header><div className="shell flex items-center justify-between"><div className="brand"><i aria-hidden="true">≋</i> Fieldwork</div><span className="meta">FANTASY FOOTBALL</span></div></header>
+    <header>
+      <div className="shell fantasy-header">
+        <a href="#start" className="brand"><i aria-hidden="true">≋</i> FantasyAI</a>
+        <nav aria-label="Breadcrumb" className="fantasy-breadcrumbs">
+          <a href="#start" aria-current={mode === 'start' ? 'page' : undefined}>Start / Sit</a>
+          <span aria-hidden="true">/</span>
+          <a href="#trade" aria-current={mode === 'trade' ? 'page' : undefined}>Trade Analyzer</a>
+        </nav>
+      </div>
+    </header>
     <main className="shell comparison-workspace">
-      <nav aria-label="Analyzer" className="tabs">{(['start','trade'] as Mode[]).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>changeMode(m)}>{m==='start'?'Start / sit':'Trade analyzer'}</button>)}</nav>
       <div className="comparison-layout">
       <section aria-labelledby="comparison-heading">
         <div className="comparison-heading"><div>
@@ -104,10 +177,10 @@ function Workspace({catalog}:{catalog:Catalog}) {
           const player = catalog.players.find(p => p.id === side[0])!
           const projection = result?.sides[i]?.[0]
           const ready = !recalculating && projection?.id === player.id && result?.sides.every(group => group.length === 1)
-          const lead = ready && result && result.totals[i] > result.totals[1-i]
-          return <article key={i} className={'duel-card duel-' + i} aria-label={'Player ' + (i === 0 ? 'A' : 'B')}>
+          const difference = ready && result ? result.totals[i] - result.totals[1-i] : 0
+          return <article key={i} className={'duel-card duel-' + i + comparisonTone(difference)} aria-label={'Player ' + (i === 0 ? 'A' : 'B')}>
             <div className="duel-top"><span>{player.team} · {player.position}</span>
-              {lead && <span className="start-pick">Start pick</span>}
+              {difference !== 0 && <span className="start-pick">{difference > 0 ? 'Start pick' : 'Trails'}</span>}
             </div>
             <div className="duel-stat"><div>
               <small>Projected points</small>
@@ -122,17 +195,29 @@ function Workspace({catalog}:{catalog:Catalog}) {
         : <div className="duel trade-board">{sides.map((side,i) => {
           const ready = result && !recalculating && side.length === result.sides[i].length &&
             side.every((id,j) => result.sides[i][j].id === id)
-          return <article className={'duel-card trade-package duel-' + i} key={i} aria-label={i === 0 ? 'You give' : 'You receive'}>
+          const difference = ready ? result.totals[i] - result.totals[1-i] : 0
+          return <article className={'duel-card trade-package duel-' + i + comparisonTone(difference)} key={i} aria-label={i === 0 ? 'You give' : 'You receive'}>
             <div className="package-heading"><h2>{i === 0 ? 'You give' : 'You receive'}</h2>
-              <small>{side.length} {side.length === 1 ? 'player' : 'players'}</small></div>
-            <div className="duel-stat"><div><small>Weekly projected points</small>
-              {ready ? <ProjectedScore points={result.totals[i]}/> : <strong>—</strong>}
-            </div></div>
+              {ready && <span className="start-pick">{difference > 0 ? '✓ Projected winner' : difference < 0 ? 'Trails' : 'Tied'}</span>}
+            </div>
+            <div className="trade-package-total">{ready ? result.totals[i].toFixed(2) : '—'} <small>projected pts</small></div>
             {side.map((id,j)=>{
           const p=catalog.players.find(p=>p.id===id)!
+          const points = ready ? result.sides[i][j].points : null
           return <div className="pick" key={j} id={'picked-' + i + '-' + j} tabIndex={-1}><PlayerPortrait player={p}/><div className="pickbody"><PlayerPicker index={index} selected={p} used={used}
             label={(i===0?'First':'Second')+' side player '+(j+1)}
-            choose={value=>replaceSide(i,side.map((v,k)=>k===j?value:v))}/><small>{ready && <b>{result.sides[i][j].points.toFixed(2)} pts · </b>}{p.position} · {p.team}{p.status?' · '+p.status:''}{p.opponent?' · vs '+p.opponent:''}</small></div>
+            choose={value=>replaceSide(i,side.map((v,k)=>k===j?value:v))}/>
+            <div className="trade-player-meta"><small>{p.position} · {p.team}</small>
+              {points !== null && <strong>{points.toFixed(2)} pts</strong>}
+            </div>
+            {points !== null && <div className="trade-player-track" aria-hidden="true">
+              <span className="trade-player-zero" style={{left: -tradeMin / tradeRange * 100 + '%'}} />
+              <span className="trade-player-fill" style={{
+                left: (Math.min(0, points) - tradeMin) / tradeRange * 100 + '%',
+                width: Math.abs(points) / tradeRange * 100 + '%',
+              }} />
+            </div>}
+          </div>
           {side.length>1&&<button className="remove" aria-label={'Remove '+p.name} onClick={()=>replaceSide(i,side.filter((_,k)=>k!==j))}>×</button>}</div>
         })}
         {side.length < 3 && index.some(entry => !used.includes(entry.player.id)) && <>
@@ -148,6 +233,11 @@ function Workspace({catalog}:{catalog:Catalog}) {
             }}/></div>}
         </>}</article>
         })}</div>}
+        {result && !recalculating && <section className="projection-assumptions" aria-labelledby="projection-assumptions-heading">
+          <h2 id="projection-assumptions-heading">Assumptions and uncertainty</h2>
+          <p>Recent games count for 60% and the season average counts for 40%. Usage and availability scale the result.</p>
+          {result.notes.length > 0 && <ul>{result.notes.map(note => <li key={note}>{note}</li>)}</ul>}
+        </section>}
       </section>
       <section className="verdict" aria-label="Recommendation">
         {result && !recalculating ? <>
@@ -162,8 +252,11 @@ function Workspace({catalog}:{catalog:Catalog}) {
             </div>
           </div>
           <div className="verdict-margin"><small>{mode === 'trade' ? 'Net weekly change' : 'Projected edge'}</small>
-            <strong>{mode === 'trade' && result.delta > 0 ? '+' : ''}{(mode === 'trade' ? result.delta : Math.abs(result.delta)).toFixed(2)}</strong>
-            <span>points</span>
+            <strong className={mode === 'trade' ? comparisonTone(result.delta).trim() : ''}>
+              {edgePercent !== null ? (mode === 'trade' && result.delta !== 0 ? (result.delta > 0 ? '+' : '−') : '') + edgePercent :
+                (mode === 'trade' ? result.delta : Math.abs(result.delta)).toFixed(2) + ' pts'}
+            </strong>
+            {edgePercent !== null && <span>{mode === 'trade' && result.delta > 0 ? '+' : ''}{(mode === 'trade' ? result.delta : Math.abs(result.delta)).toFixed(2)} pts</span>}
           </div>
         </> : <div role="status" className="verdict-body"><div className="verdict-label">Recommendation</div>
           <p>{error || 'Calculating projections…'} {error && <button onClick={() => setRequest(n => n + 1)}>Retry</button>}</p>
@@ -171,8 +264,21 @@ function Workspace({catalog}:{catalog:Catalog}) {
       </section></div>
       {!result && !error && <section className="panel evidence evidence-loading" aria-hidden="true"><h2>Projection breakdown</h2><div/><div/></section>}
       {result&&<section className="panel evidence"><div className="sectionhead"><h2>Projection breakdown</h2><span className="meta">{format.toUpperCase()} · POINTS PER GAME</span></div>
-      <div className={'scroll' + (recalculating ? ' awaiting' : '')}><table><thead><tr>{['Player','Season avg','Last 3 avg','Usage','Availability','Projection'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{result.sides.flat().map(p=><tr key={p.id}><td>{p.name} <small title="Rank among same-position players in this catalog">{p.position} {p.rank}/{p.positionCount}</small></td><td>{p.season.toFixed(2)}</td><td>{p.recent.toFixed(2)}</td><td>{p.usage.toFixed(2)}×</td><td>{Math.round(100*p.availability)}%</td><td><b>{p.points.toFixed(2)}</b></td></tr>)}</tbody></table></div>
-      <details className={recalculating ? 'awaiting' : ''}><summary>Assumptions and uncertainty</summary><p>Recent games count for 60% and the season average counts for 40%. Usage and availability scale the result.</p>{result.notes.map(n=><p key={n}>{n}</p>)}</details></section>}
+      <RecentGames key={JSON.stringify(result.sides.flat().map(p => [p.id, p.history.slice(-3)]))} sides={result.sides} />
+      <div className={'scroll' + (recalculating ? ' awaiting' : '')}><table><thead><tr>{['Player','Season avg','Last 3 avg','Usage','Availability','Projection'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{result.sides.flat().map((p, i) => {
+        const peer = mode === 'start' && !recalculating ? result.sides[1-i]?.[0] : undefined
+        const metric = (value: number, comparison?: number, suffix = '') =>
+          <span className={'metric' + comparisonTone(value - (comparison ?? value))}>{value.toFixed(2)}{suffix}</span>
+        return <tr key={p.id}>
+          <td>{p.name} <small title="Rank among same-position players in this catalog">{p.position} {p.rank}/{p.positionCount}</small></td>
+          <td>{metric(p.season, peer?.season)}</td>
+          <td>{metric(p.recent, peer?.recent)}</td>
+          <td>{metric(p.usage, 1, '×')}</td>
+          <td><span className={'metric' + (p.availability < 1 ? ' behind' : '')}>{Math.round(100*p.availability)}%</span></td>
+          <td><b>{metric(p.points, peer?.points)}</b></td>
+        </tr>
+      })}</tbody></table></div>
+</section>}
       <small className="source comparison-source">Data source · {catalog.source}{catalog.updatedAt && <> · Refreshed {new Date(catalog.updatedAt).toLocaleString()}</>}</small>
     </main>
   </>
@@ -185,7 +291,7 @@ function App() {
   useLayoutEffect(() => {
     if (catalog || error) document.getElementById('opening')?.remove()
   }, [catalog, error])
-  if (error) return <main className="shell intro"><h1>Fieldwork<span>.</span></h1><p role="alert">{error}</p><button onClick={()=>location.reload()}>Retry</button></main>
+  if (error) return <main className="shell intro"><h1>FantasyAI<span>.</span></h1><p role="alert">{error}</p><button onClick={()=>location.reload()}>Retry</button></main>
   if (!catalog) return null
   return <Workspace catalog={catalog}/>
 }
