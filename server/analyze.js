@@ -6,14 +6,15 @@ const rates = {
 }
 const round = value => Number(value.toFixed(2))
 
-export function projectionIssue(player, week) {
+export function projectionIssue(player, week, requiresForecast=false) {
   if (!['QB', 'RB', 'WR', 'TE'].includes(player.position))
     return 'Scoring unavailable for this position'
-  if (!player.games.some(game => !week || game.week < week)) return 'No recorded games yet'
+  if (requiresForecast && !player.weekly) return 'No active-game workload or depth evidence for this week'
+  if (!player.weekly && !player.games.some(game => !week || game.week < week)) return 'No recorded games yet'
   return null
 }
 
-function fantasyPoints(stats, format) {
+export function fantasyPoints(stats, format) {
   let points = (stats.receptions ?? 0) * scoring[format]
   for (const [stat, rate] of Object.entries(rates)) points += (stats[stat] ?? 0) * rate
   return points
@@ -81,10 +82,40 @@ function rateMatchup(player, ratings) {
   return {score, factor: 1 + (score - 50) / 250, games}
 }
 
+function cachedProjection(player, format, games) {
+  const {stages, factors, events, shares, snap, team, rates} = player.weekly
+  const [baseline, matchupPoints, role, final] = stages.map(line => round(fantasyPoints(line, format)))
+  const overall = Array.isArray(player.weekly.context)
+  const active = Boolean(player.availability) && !player.bye
+  // For active players the final stage includes the workload inherited from teammates.
+  const narrativePoints = overall ? (active ? final : matchupPoints) : role
+  const impact = round(narrativePoints - matchupPoints)
+  const before = fantasyPoints(stages[1], 'PPR')
+  const after = fantasyPoints(stages[3], 'PPR')
+  const narrativeScore = active ? Math.round(Math.max(0,Math.min(100,50+250*(after-before)/Math.max(2,Math.abs(before))))) : 50
+  const history = games.map(g => ({week:g.week, points:fantasyPoints(g.stats,format)}))
+  const average = rows => round(rows.reduce((sum,row) => sum + row.points, 0) / Math.max(1,rows.length))
+  const ratio = baseline > 0 ? matchupPoints / baseline : 1
+  const score = player.weekly.matchupGames && player.opponent && !player.bye ? Math.max(0,Math.min(100,Math.round(50+(ratio-1)*250))) : null
+  return {
+    id:player.id, name:player.name, position:player.position, team:player.team, opponent:player.opponent,
+    injury:player.injury, headline:player.headline, availability:player.availability, bye:Boolean(player.bye),
+    season:average(history), recent:average(history.slice(-3)), history, points:final,
+    usage:player.weekly.usage ?? 1,
+    shares:{snapShare:snap, targetShare:shares.targets, carryShare:shares.carries},
+    matchup:{score,factor:ratio,games:player.weekly.matchupGames ?? 0, factors},
+    breakdown:{baseline, matchupImpact:round(matchupPoints-baseline), roleImpact:impact,
+      ...(overall && {narrativeScore, narrativeImpact:impact, narrativeReasons:player.weekly.context}),
+      availabilityImpact:round(final-narrativePoints), projectedStats:stages[3], baselineStats:stages[0],
+      teamOpportunities:team, efficiency:rates, narrative:player.weekly.narrative, events}
+  }
+}
+
 export function project(player, format, week, ratings) {
   const issue = projectionIssue(player, week)
   if (issue) throw new Error(player.name + ': ' + issue + '.')
   const games = player.games.filter(game => !week || game.week < week)
+  if (player.weekly) return cachedProjection(player, format, games)
   const {usage, shares} = workload(player, games)
   const matchup = rateMatchup(player, ratings)
   const history = games.map(({week, stats}) => ({week, points: fantasyPoints(stats, format)}))
@@ -97,6 +128,27 @@ export function project(player, format, week, ratings) {
     points: player.bye ? 0 : round((0.6 * recent + 0.4 * season) * usage * matchup.factor * player.availability) }
 }
 
+const formatCache = new WeakMap()
+function projectedCatalog(catalog,format) {
+  let cached = formatCache.get(catalog)
+  if (!cached) {
+    cached = new Map()
+    formatCache.set(catalog,cached)
+  }
+  if (!cached.has(format)) {
+    const ratings = catalog.modelVersion >= 4 ? undefined : defensiveRatings(catalog,format)
+    const projections = catalog.players.filter(p => !projectionIssue(p,catalog.projectionWeek,catalog.modelVersion >= 4))
+      .map(p => project(p,format,catalog.projectionWeek,ratings))
+    for (const p of projections) {
+      const peers = projections.filter(peer => peer.position === p.position)
+      p.rank = 1 + peers.filter(peer => peer.points > p.points).length
+      p.positionCount = peers.length
+    }
+    cached.set(format,new Map(projections.map(p => [p.id,p])))
+  }
+  return cached.get(format)
+}
+
 export function analyze(input, catalog) {
   const { mode, format, left, right } = input ?? {}
   if (!['start', 'trade'].includes(mode) || !Object.hasOwn(scoring, format))
@@ -106,22 +158,15 @@ export function analyze(input, catalog) {
     throw new Error('Choose players for both sides.')
   const ids = [...left, ...right]
   if (new Set(ids).size !== ids.length) throw new Error('Each player can appear only once.')
-  const ratings = defensiveRatings(catalog, format)
-  const projections = catalog.players.filter(p => !projectionIssue(p, catalog.projectionWeek))
-    .map(p => project(p, format, catalog.projectionWeek, ratings))
+  const projections = projectedCatalog(catalog, format)
   const get = id => {
-    const projected = projections.find(p => p.id === id)
+    const projected = projections.get(id)
     if (projected) return projected
     const player = catalog.players.find(p => p.id === id)
     if (!player) throw new Error('Unknown player.')
-    throw new Error(player.name + ': ' + projectionIssue(player, catalog.projectionWeek))
+    throw new Error(player.name + ': ' + projectionIssue(player, catalog.projectionWeek,catalog.modelVersion >= 4))
   }
   const sides = [left.map(get), right.map(get)]
-  for (const p of sides.flat()) {
-    const peers = projections.filter(peer => peer.position === p.position)
-    p.rank = 1 + peers.filter(peer => peer.points > p.points).length
-    p.positionCount = peers.length
-  }
   const totals = sides.map(side => round(side.reduce((sum, p) => sum + p.points, 0)))
   const delta = round(totals[1] - totals[0])
   const best = delta > 0 ? 1 : 0

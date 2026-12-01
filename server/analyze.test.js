@@ -38,3 +38,32 @@ test('unscored positions and missing history remain outside rankings and compari
   assert.throws(() => analyze({...input, left:['rookie']}, directory), /No recorded games/)
   assert.throws(() => analyze({...input, right:['defender']}, directory), /Scoring unavailable/)
 })
+
+test('cached football stats are identical across scoring formats and impacts add up', () => {
+  const stages = [4,5,6,7].map(receptions=>({receptions,receiving_yards:80}))
+  const p = {...a,weekly:{stages,shares:{},events:[],factors:{},team:{},rates:{}}}
+  for (const [format,points] of [['Standard',8],['Half PPR',11.5],['PPR',15]]) {
+    const projection=project(p,format)
+    assert.deepEqual(projection.breakdown.projectedStats, stages[3])
+    assert.equal(projection.points,points)
+    const {baseline,matchupImpact,roleImpact,availabilityImpact}=projection.breakdown
+    assert.equal(baseline+matchupImpact+roleImpact+availabilityImpact,points)
+  }
+})
+
+test('overall narrative credits inherited opportunity once and uses a scoring-independent scale', () => {
+  const weekly = {context:['Depth chart'],stages:[3,3,3,5].map(receptions=>({receptions})),
+    shares:{},events:[],factors:{},team:{},rates:{}}
+  const eligible = {...a,weekly}
+  const ppr = project(eligible,'PPR').breakdown
+  assert.equal(ppr.narrativeScore,100)
+  assert.equal(ppr.narrativeImpact,2)
+  assert.equal(ppr.availabilityImpact,0)
+  const standard = project(eligible,'Standard').breakdown
+  assert.equal(standard.narrativeScore,ppr.narrativeScore)
+  assert.equal(standard.narrativeImpact,0)
+  const out = project({...eligible,availability:0,weekly:{...weekly,stages:[...weekly.stages.slice(0,3),{}]}},'PPR').breakdown
+  assert.equal(out.narrativeScore,50)
+  assert.equal(out.narrativeImpact,0)
+  assert.equal(out.availabilityImpact,-3)
+})

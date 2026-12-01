@@ -1,9 +1,20 @@
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, statSync } from 'node:fs'
 import { analyze, projectionIssue } from './analyze.js'
 
 const imported = new URL('../data/imported.json', import.meta.url)
 const demo = new URL('../data/demo.json', import.meta.url)
-const catalog = () => JSON.parse(readFileSync(existsSync(imported) ? imported : demo, 'utf8'))
+let previousSnapshot
+let previousKey
+function catalog() {
+  const path = existsSync(imported) ? imported : demo
+  const stat = statSync(path)
+  const key = [path.href,stat.ino,stat.size,stat.mtimeMs].join('|')
+  if (key !== previousKey) {
+    previousSnapshot = JSON.parse(readFileSync(path,'utf8'))
+    previousKey = key
+  }
+  return previousSnapshot
+}
 
 async function explain(result, context, env) {
   if (!env.OPENAI_API_KEY) return
@@ -37,9 +48,10 @@ export function api(env) {
     try {
       const data = catalog()
       if (path === '/api/players' && req.method === 'GET') {
-        return send(200, { ...data, aiEnabled: Boolean(env.OPENAI_API_KEY), players: data.players.map(player => {
-          const { games, rosterHistory, ...summary } = player
-          return { ...summary, gameCount: games.length, issue: projectionIssue(player, data.projectionWeek) }
+        const {schedule, events, pregameArchive, teamHistory, ...publicCatalog} = data
+        return send(200, { ...publicCatalog, aiEnabled: Boolean(env.OPENAI_API_KEY), players: data.players.map(player => {
+          const { games, rosterHistory, weekly, ...summary } = player
+          return { ...summary, gameCount: games.length, issue: projectionIssue(player, data.projectionWeek, data.modelVersion >= 4) }
         }) })
       }
       if (path !== '/api/analyze' || req.method !== 'POST') return send(404, {error:'Route unavailable.'})
