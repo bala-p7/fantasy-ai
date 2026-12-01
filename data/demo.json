@@ -67,7 +67,8 @@
             "receiving_tds": 1
           }
         }
-      ]
+      ],
+      "headshotUrl": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_96/league/fd8nwhm6pvxfyzphzl6i"
     },
     {
       "id": "lar-nacua",
@@ -134,7 +135,8 @@
             "receiving_tds": 1
           }
         }
-      ]
+      ],
+      "headshotUrl": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_96/league/ipy6qw7hdygdfc8k86ba"
     },
     {
       "id": "atl-robinson",
@@ -208,7 +210,8 @@
             "rushing_tds": 1
           }
         }
-      ]
+      ],
+      "headshotUrl": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_96/league/zaxetgy0p0ul6evlsf63"
     },
     {
       "id": "det-gibbs",
@@ -282,7 +285,8 @@
             "rushing_tds": 1
           }
         }
-      ]
+      ],
+      "headshotUrl": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_96/league/cursejnmmp1i9hnxihkj"
     },
     {
       "id": "buf-allen",
@@ -363,7 +367,8 @@
             "rushing_tds": 0
           }
         }
-      ]
+      ],
+      "headshotUrl": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_96/league/ynrhq9iv30ysjpwmrfdv"
     },
     {
       "id": "phi-hurts",
@@ -444,7 +449,8 @@
             "rushing_tds": 0
           }
         }
-      ]
+      ],
+      "headshotUrl": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_96/league/xow5yvxjeqa6witmofmp"
     },
     {
       "id": "ari-mcbride",
@@ -511,7 +517,8 @@
             "receiving_tds": 1
           }
         }
-      ]
+      ],
+      "headshotUrl": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_96/league/psasp10nn5pcvkli9kil"
     },
     {
       "id": "lv-bowers",
@@ -578,11 +585,12 @@
             "receiving_tds": 1
           }
         }
-      ]
+      ],
+      "headshotUrl": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_96/league/waorceny0ggpaeckaol8"
     },
     {
       "id": "cin-chase",
-      "name": "Ja\u2019Marr Chase",
+      "name": "Ja’Marr Chase",
       "position": "WR",
       "team": "CIN",
       "opponent": "BAL",
@@ -645,11 +653,12 @@
             "receiving_tds": 1
           }
         }
-      ]
+      ],
+      "headshotUrl": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_96/league/qya3dtjb5kgofcuj2tuw"
     },
     {
       "id": "mia-achane",
-      "name": "De\u2019Von Achane",
+      "name": "De’Von Achane",
       "position": "RB",
       "team": "MIA",
       "opponent": "BUF",
@@ -719,7 +728,8 @@
             "rushing_tds": 1
           }
         }
-      ]
+      ],
+      "headshotUrl": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_96/league/xk1xwio0bryfxo1ylweu"
     }
   ]
 }

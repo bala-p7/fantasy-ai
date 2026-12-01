@@ -3,3 +3,173 @@
 *{box-sizing:border-box}body{margin:0}button,select{font:inherit;color:inherit}button,select,summary{cursor:pointer}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #cc831e;outline-offset:2px}.shell{max-width:1160px;margin:auto;padding:0 38px}header{background:#10382d;color:#f8faf1;padding:15px 0}.brand{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:760;letter-spacing:-1.3px}.brand i{border:2px solid #b6df70;color:#b6df70;border-radius:50%;width:34px;height:24px;line-height:17px;text-align:center;transform:rotate(-27deg);font-size:29px}.meta,.kicker,.dotlabel,.label,.side h3,th{font-size:11px;letter-spacing:1.2px;font-weight:700}.intro{padding-top:38px}.kicker{color:#5c735a}.intro h1{font-family:Georgia,serif;font-size:clamp(48px,6vw,78px);font-weight:500;letter-spacing:-4px;line-height:1.05;margin:8px 0}.intro h1 span{color:#71963e}.intro p{color:#5a675b;margin:8px 0 24px}.tabs{border-bottom:1px solid #c6cdbd;display:flex;gap:26px;margin-bottom:22px}.tabs button,.add,.remove{border:0;background:none}.tabs button{padding:10px 0 12px;font-weight:650}.tabs button[aria-pressed=true]{border-bottom:3px solid #22553c}.layout{display:grid;grid-template-columns:1.12fr 1fr;gap:20px}.panel,.result{border-radius:12px;padding:25px}.panel{background:#fffefa;border:1px solid #d5daca}.sectionhead,.resultfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h2{letter-spacing:-.7px;font-size:23px;margin:0}.dotlabel,.meta{color:#617261}header .meta{color:#c5d9c4}.dotlabel{font-size:10px;letter-spacing:.4px;background:#eef1e6;padding:5px 8px;border-radius:4px}.label,.side h3{display:block;margin:18px 0 6px;text-transform:uppercase}.scoring{display:flex;background:#edf0e7;border-radius:6px;padding:3px}.scoring button{flex:1;border:0;background:none;padding:7px;border-radius:4px;font-size:13px}.scoring button[aria-pressed=true]{background:#25513c;color:white}.pick{display:flex;gap:12px;align-items:center;border:1px solid #d3dacd;background:#fafbf6;padding:9px 12px;border-radius:7px;margin-top:5px}.jersey{border-radius:5px;padding:9px 5px;width:40px;text-align:center;font-family:Georgia,serif;font-weight:bold;color:#2d593a;background:#dce9bf}.jersey1{color:#33566b;background:#dce8ec}.pickbody{flex:1;min-width:0}.pick select{border:none;background:transparent;font-weight:650;width:100%;font-size:16px}.pick small,.source,td small{color:#65725f;font-size:12px}.pick small{padding-left:4px}.source{display:block;margin-top:16px}.add{font-size:13px;margin-top:6px;text-decoration:underline}.result{background:#143f32;color:#f6f8ea;position:relative;overflow:hidden;display:flex;flex-direction:column}.result .kicker{color:#c1de91}.result h2{font:normal clamp(28px,3vw,43px)/1.08 Georgia,serif;letter-spacing:-1.5px;margin:12px 0}.pitch{height:45px;display:flex;justify-content:space-around;align-items:center;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),#75917d55 calc(20% - 1px) 20%);border-block:1px solid #74937a66;position:relative;color:#a6bda1;font:italic 14px Georgia,serif}.midline{position:absolute;top:50%;width:100%;border-bottom:1px dashed #8ca58855}.scores{display:flex;gap:25px;margin:17px 0 0}.scores>div{flex:1;display:flex;flex-direction:column}.scores strong{font:normal 42px Georgia,serif;color:#d7f399}.scores small,.resultfoot small{color:#d1dfcd}.result p{font-size:15px;line-height:1.45}.resultfoot{margin-top:auto}.resultfoot button{border:1px solid #91a78d;border-radius:5px;background:transparent;color:inherit;padding:6px 10px}.evidence{margin:20px 0 45px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin:15px 0}td,th{text-align:right;white-space:nowrap;border-bottom:1px solid #e0e5d9;padding:11px 7px;font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}th{color:#62705f;letter-spacing:.2px}td{font-size:14px}td small{margin-left:5px}details{font-size:13px;color:#51614f}summary{font-weight:bold}button:hover{filter:brightness(.94)}
 @media(max-width:760px){.shell{padding-inline:16px}.layout{grid-template-columns:1fr}.panel,.result{padding:20px}.intro{padding-top:25px}.meta{font-size:9px}.layout{gap:14px}}
 .pickbody input[type=search]{display:block;width:100%;padding:7px 6px;margin-bottom:6px;border:1px solid #d3dacd;background:white;border-radius:4px;font:inherit;font-size:13px}
+
+/* Keep the comparison readable while controls or projections change. */
+.layout { align-items: start }
+.layout > *, .scores > div { min-width: 0 }
+.intro { padding-block: clamp(24px, 4vw, 48px) 4px }
+.intro h1 { margin-top: 0 }
+.tabs button { min-height: 44px; border-bottom: 3px solid transparent }
+.tabs button:hover { color: #37632b }
+.scoring button, .pick select, .pickbody input[type=search], .add, .remove,
+.resultfoot button, summary { min-height: 44px }
+.pickbody input[type=search] { padding-inline: 10px; margin: 0 }
+.pick { border-radius: 10px }
+.pick:focus-within { border-color: #738c66 }
+.remove { min-width: 44px; border-radius: 6px; font-size: 20px }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 3px solid #b3741c; outline-offset: 2px;
+}
+.result {
+  border-top: 4px solid #badf83;
+  min-height: 350px;
+  background: linear-gradient(140deg, #10382d, #204c37);
+}
+.result h2 { margin: 15px 0 22px; text-wrap: balance }
+.scores {
+  margin: 0; gap: 0; padding: 19px 0 22px; border-block: 1px solid #708d705c;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #b8dc9a0d calc(10% - 1px) 10%);
+}
+.scores > div { gap: 3px; padding-inline: 14px 8px }
+.scores > div + div { border-left: 1px dashed #81977e }
+.scores small:first-child { font-weight: 650; overflow-wrap: anywhere }
+.scores strong {
+  font-size: clamp(35px, 4vw, 54px); line-height: 1.1; color: #f3f6eb;
+  font-variant-numeric: lining-nums tabular-nums; letter-spacing: -2px;
+}
+.scores .leading strong { color: #d7f399 }
+.resultfoot { padding-top: 12px }
+.resultfoot button:disabled { opacity: .7; cursor: progress }
+.evidence-loading { min-height: 195px }
+.evidence-loading div { height: 34px; border-bottom: 1px solid #e0e5d9 }
+summary { display: list-item; align-content: center; padding-block: 14px }
+td:last-child { color: #25513c; background: #f0f5e8 }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes arrive { from { opacity: 0; transform: translateY(5px) } }
+  .intro, .controls, .result { animation: arrive 220ms ease-out }
+  .scores, .pick { animation: arrive 160ms ease-out }
+  button, .pick { transition: background-color 150ms, border-color 150ms, color 150ms }
+}
+@media (max-width: 480px) {
+  .panel, .result { padding: 17px }
+  .result { min-height: 310px }
+  .scores > div { padding-inline: 8px }
+  .pick { padding-inline: 8px; gap: 6px }
+  .jersey { flex-shrink: 0; width: 32px }
+  .scoring button { padding-inline: 4px }
+}
+.result-content { display: flex; flex: 1; flex-direction: column }
+.awaiting { visibility: hidden }
+.pending-message { position: absolute; top: 50px }
+
+.player-picker { position: relative }
+.picker-field { position: relative }
+.picker-field input {
+  width: 100%; min-height: 44px; padding: 8px 38px 8px 10px;
+  font-family: inherit; line-height: 1.25; font-weight: 650; font-size: 16px;
+  color: #17352b; background: #fffefa; border: 1px solid #bdcbb8; border-radius: 6px;
+}
+.picker-field input::placeholder { color: #586b5c; font-weight: 400 }
+.search-icon {
+  position: absolute; right: 15px; top: calc(50% - 8px); pointer-events: none;
+  width: 13px; height: 13px; border: 1.8px solid #516b57; border-radius: 50%;
+}
+.search-icon::after { content: ''; position: absolute; width: 7px; height: 2px; background: #516b57; right: -5px; bottom: -3px; transform: rotate(45deg) }
+.pickbody > small { display: block; margin-top: 5px }
+.suggestions {
+  position: absolute; z-index: 4; inset: calc(100% + 4px) 0 auto;
+  background: #fffefa; border: 1px solid #b9c9b5; border-radius: 9px;
+  box-shadow: 0 10px 30px #10382d24; overflow: hidden;
+}
+.suggestion-head, .suggestion-foot { padding: 8px 10px; color: #50634f; background: #f3f6ed; font-size: 12px }
+.suggestion-head { font-weight: 700 }
+.suggestions [role=listbox] { max-height: min(248px, 30vh); overflow-y: auto; overscroll-behavior: contain }
+.suggestion { display: flex; align-items: center; gap: 8px; padding: 7px 10px; min-height: 44px; font-size: 14px; cursor: pointer; border-inline-start: 3px solid transparent }
+.suggestion[aria-selected=true] { background: #eaf2dc; border-color: #517341 }
+.suggestion strong { overflow-wrap: anywhere }
+.suggestion > span:last-child { margin-left: auto; color: #50634f; font-size: 12px }
+.pos-tag { flex: 0 0 29px; text-align: center; font-size: 10px; font-weight: 750; background: #e1e9da; border-radius: 4px; padding: 5px 0 }
+.add-picker { margin-top: 8px }
+.pick:focus-within, .controls:focus-within { position: relative; z-index: 2 }
+@media (max-width: 480px) {
+  .pick:focus-within .player-picker { position: static }
+  .pick:focus-within .suggestions { inset: calc(100% - 4px) 0 auto }
+}
+
+.player-portrait {
+  position: relative; display: grid; place-items: center; flex: none;
+  width: 48px; height: 48px; overflow: hidden; border-radius: 9px;
+  color: #35533c; background: #e4eddd; font: 700 12px/1 system-ui, sans-serif;
+}
+.player-portrait img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; background: #e4eddd; pointer-events: none;
+}
+.suggestion .player-portrait { width: 34px; height: 34px; border-radius: 6px }
+
+.comparison-workspace { padding-block: 16px 28px }
+.comparison-heading { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 10px; margin: 26px 0 20px }
+.comparison-heading small, .duel-top, .duel-stat small { font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase }
+.comparison-heading small { color: #586957 }
+.comparison-heading h1 { font: 500 clamp(36px, 5vw, 64px)/1 Georgia, serif; letter-spacing: -.055em; margin: 6px 0 0 }
+.comparison-heading h1 span { color: #759241 }
+.compact-scoring { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: #52654f }
+.compact-scoring select { background: #fffefa; border: 1px solid #c3cfbb; padding: 6px 8px; border-radius: 6px; font-weight: 650; min-height: 36px }
+.duel { position: relative; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+.duel-card { --ink: #f6f8ee; --accent: #d4ed9e; position: relative; isolation: isolate; padding: clamp(18px, 2.8vw, 36px); color: var(--ink); background: #153e31; border-radius: 14px; }
+.duel-1 { --ink: #193d31; --accent: #315a48; background: #dce7d3 }
+.duel-card::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: repeating-linear-gradient(112deg, transparent 0 48px, currentColor 49px, transparent 50px); opacity: .065 }
+.duel-card:focus-within { z-index: 3 }
+.duel-top { display: flex; justify-content: space-between; align-items: center; height: 24px }
+.start-pick { background: #d9f3a1; color: #203d2d; padding: 4px 8px; border-radius: 4px; font-size: 10px }
+.duel-stat { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-block: 10px 6px }
+.duel-stat > div { display: grid; gap: 4px; z-index: 1 }
+.duel-stat small { color: var(--accent); letter-spacing: .065em }
+.duel-stat strong { font: 500 clamp(46px,6.4vw,82px)/1 Georgia, serif; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.06em }
+.duel-stat .player-portrait { width: clamp(96px,14vw,164px); height: clamp(92px,12vw,144px); background: transparent; border-radius: 0; color: var(--accent); font-size: 24px }
+.duel-stat .player-portrait img { background: transparent; object-fit: cover }
+.duel-identity { border-top: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); padding-top: 10px }
+.duel-identity .picker-field input { color: var(--ink); background: transparent; padding-left: 0; border: 0; font-size: clamp(19px,2.35vw,30px); letter-spacing: -.04em }
+.duel-identity .picker-field input:focus { background: #fffefa; color: #17352b; font-size: 16px; padding-left: 10px; letter-spacing: 0 }
+.duel-identity .search-icon { border-color: var(--ink) }
+.duel-identity .search-icon::after { background: var(--ink) }
+.duel-identity .picker-field:focus-within .search-icon { border-color: #516b57 }
+.duel-identity .picker-field:focus-within .search-icon::after { background: #516b57 }
+.duel-identity small { font-size: 13px }
+.duel-identity .suggestions { color: #17352b }
+.duel-vs { position: absolute; top: 45%; left: 50%; transform: translate(-50%,-50%); display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #f6f6ee; font: italic 21px Georgia,serif; pointer-events: none }
+.comparison-workspace .evidence { margin-bottom: 12px }
+.comparison-source { margin: 0 }
+@media (max-width: 650px) {
+  .duel { grid-template-columns: minmax(0,1fr) }
+  .duel-vs { top: 50%; left: auto; right: 16px; transform: translateY(-50%) }
+  .duel-stat { margin: 4px 0 }
+  .duel-stat .player-portrait { width: 118px; height: 84px }
+  .duel-stat strong { font-size: 54px }
+  .comparison-heading { margin-top: 16px }
+}
+
+.package-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.package-heading h2 { font: 500 clamp(26px,3vw,38px)/1.1 Georgia,serif; letter-spacing: -.045em }
+.package-heading small { color: var(--accent); font-size: 13px }
+.trade-package .duel-stat { margin: 18px 0; padding-bottom: 16px; border-bottom: 1px solid color-mix(in srgb,var(--ink) 28%,transparent) }
+.trade-package .pick { color: #17352b; margin-top: 8px }
+.trade-package .add { color: var(--ink); margin-top: 12px; padding: 7px 14px; border: 1px dashed currentColor; border-radius: 7px; font-weight: 650; text-decoration: none }
+.trade-package .add:hover { background: color-mix(in srgb,var(--ink) 10%,transparent) }
+.trade-package .suggestions { color: #17352b }
+.verdict { display: flex; align-items: center; justify-content: space-between; gap: 22px; min-height: 136px; margin-top: 16px; padding: 20px clamp(18px,3vw,36px); border: 1px solid #c6d4bd; border-left: 5px solid #769852; background: linear-gradient(112deg,#fffefa 25%,#edf3e4); border-radius: 12px }
+.verdict-body { min-width: 0 }
+.verdict-label,.verdict-margin small { color: #526749; font-size: 11px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase }
+.verdict h2 { margin: 5px 0; font: 500 clamp(25px,3vw,36px)/1.1 Georgia,serif; letter-spacing: -.045em }
+.verdict p { margin: 5px 0; max-width: 70ch; color: #455749; font-size: 14px; line-height: 1.5 }
+.verdict-source { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: #556650; font-size: 12px; margin-top: 6px }
+.verdict button { color: #194430; background: #fffefa; border: 1px solid #a5b79b; padding: 7px 12px; border-radius: 6px }
+.verdict-margin { display: grid; justify-items: end; flex: none; gap: 2px; padding-left: 24px; border-left: 1px solid #c4d1ba }
+.verdict-margin strong { font: 500 clamp(30px,4vw,49px)/1.05 Georgia,serif; letter-spacing: -.05em; font-variant-numeric: lining-nums tabular-nums }
+.verdict-margin span { color: #53644e; font-size: 13px }
+@media (max-width: 540px) {
+  .verdict { display: grid; gap: 12px }
+  .verdict-margin { display: flex; align-items: baseline; gap: 6px; padding: 10px 0 0; border: 0; border-top: 1px solid #c4d1ba }
+  .verdict-margin small { margin-right: auto }
+}

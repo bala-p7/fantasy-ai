@@ -39,7 +39,7 @@ export function api(env) {
       if (path === '/api/players' && req.method === 'GET') {
         return send(200, { ...data, aiEnabled: Boolean(env.OPENAI_API_KEY), players: data.players.map(player => {
           const { games, rosterHistory, ...summary } = player
-          return { ...summary, gameCount: games.length, issue: projectionIssue(player) }
+          return { ...summary, gameCount: games.length, issue: projectionIssue(player, data.projectionWeek) }
         }) })
       }
       if (path !== '/api/analyze' || req.method !== 'POST') return send(404, {error:'Route unavailable.'})

@@ -1,1 +1,29 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102e26"><title>Fieldwork · Fantasy Football</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10382d">
+  <title>Fieldwork · Fantasy Football</title>
+  <style>
+    body { margin: 0 }
+    #opening { min-height: 100vh; min-height: 100svh; display: grid; place-content: center; justify-items: center; background: #10382d; color: #f8faf1; font: 15px system-ui, sans-serif }
+    #opening strong { font: 52px Georgia, serif; letter-spacing: -3px }
+    #opening strong span { color: #c6eb91 }
+    #opening p { color: #d1dfcd }
+    .loading-track { width: 150px; height: 3px; background: #416452; overflow: hidden }
+    .loading-track::after { content: ''; display: block; width: 40%; height: 100%; background: #c6eb91; animation: sweep 1.2s ease-in-out infinite alternate }
+    @keyframes sweep { to { transform: translateX(150%) } }
+    @media (prefers-reduced-motion: reduce) { .loading-track::after { animation: none } }
+  </style>
+</head>
+<body>
+  <div id="opening" role="status">
+    <strong>Fieldwork<span>.</span></strong>
+    <p>Loading player catalog…</p>
+    <div class="loading-track" aria-hidden="true"></div>
+  </div>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
