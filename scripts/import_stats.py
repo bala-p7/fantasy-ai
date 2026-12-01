@@ -66,6 +66,9 @@ def roster_directory(rows, year):
             "id": player_id, "games": [], "rosterHistory": [], "opponent": None,
             "availability": 1, "usage": 1,
         })
+        for field in ("sleeper_id", "espn_id"):
+            if identity(row, [field]):
+                player[field] = row[field]
         if identity(row, ["pfr_id"]):
             player["pfrId"] = row["pfr_id"]
         entry = {"week": int(row["week"]), "team": row["team"], "status": row["status"],
@@ -176,6 +179,11 @@ def set_matchups(catalog, schedule, today):
     end = start + timedelta(days=7)
     weeks = {int(r["week"]) for r in fixtures if start.isoformat() <= r["gameday"] < end.isoformat()}
     week = min(weeks) if weeks else None
+    if week is not None:
+        slate = [r for r in fixtures if int(r["week"]) == week]
+        if all(r.get("home_score") not in (None, "", "NA") and
+               r.get("away_score") not in (None, "", "NA") for r in slate):
+            week = min((int(r["week"]) for r in fixtures if int(r["week"]) > week), default=None)
     opponents = {}
     teams = set()
     for row in fixtures:
@@ -241,13 +249,49 @@ def feed(url):
         return json.load(response)
 
 
+def team_code(team):
+    return {"LAR": "LA", "WSH": "WAS", "JAC": "JAX"}.get(team, team)
+
+
+def sleeper_lookup(records):
+    by_gsis, by_espn, by_identity = {}, {}, defaultdict(list)
+    for record in records.values():
+        if record.get("gsis_id"):
+            by_gsis[record["gsis_id"]] = record
+        if record.get("espn_id"):
+            by_espn[str(record["espn_id"])] = record
+        key = ((record.get("full_name") or "").casefold(), team_code(record.get("team")), record.get("position"))
+        by_identity[key].append(record)
+
+    # Verified provider IDs for roster entries with no shared ID and differing names.
+    alternate_ids = {"00-0041376": "13603", "00-0040879": "13324"}
+
+    def lookup(player):
+        matches = by_identity[(player["name"].casefold(), player["team"], player["position"])]
+        return (records.get(player.get("sleeper_id")) or by_gsis.get(player["id"])
+                or by_espn.get(player.get("espn_id")) or records.get(alternate_ids.get(player["id"]))
+                or (matches[0] if len(matches) == 1 else {}))
+    return lookup
+
+
+def unavailable_status(record):
+    injury = (record.get("injury_status") or "").strip()
+    if injury.casefold() not in {"", "na", "n/a", "none", "healthy", "active"}:
+        return injury
+    status = (record.get("status") or "").strip()
+    if status.casefold() in {"ir", "injured reserve", "injured", "out", "pup", "physically unable to perform",
+                             "sus", "susp", "suspended", "inactive", "non-football injury", "nfi"}:
+        return status
+    return None
+
+
 def add_current_context(catalog, season):
     today = datetime.now(ZoneInfo("America/New_York")).date()
     active_season = today.year - int(today.month < 3)
     if season != active_season:
         raise ValueError("Current context requires the current NFL season.")
     records = feed("https://api.sleeper.app/v1/players/nfl")
-    by_id = {p["gsis_id"]: p for p in records.values() if p.get("gsis_id")}
+    lookup = sleeper_lookup(records)
     base = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/"
     try:
         news = feed(base + "news?limit=50").get("articles", [])
@@ -258,20 +302,21 @@ def add_current_context(catalog, season):
                             "teams": [c.get("team", {}).get("abbreviation") for c in a.get("categories", []) if c.get("team")]}
                            for a in news if a.get("headline")]
     for player in catalog["players"]:
-        record = by_id.get(player["id"], {})
+        record = lookup(player)
         if record.get("team"):
-            player["team"] = {"LAR": "LA", "WSH": "WAS", "JAC": "JAX"}.get(record["team"], record["team"])
+            player["team"] = team_code(record["team"])
         player["depth"] = record.get("depth_chart_order")
-        status = record.get("injury_status")
+        status = unavailable_status(record)
         if status:
             player["injury"] = status
-            player["availability"] = 0 if status in {"Out", "IR", "PUP", "Sus"} else 1
+            player["availability"] = 0
         for article in news:
             summary = article.get("headline", "") + " " + article.get("description", "")
             if player["name"].casefold() in summary.casefold():
                 player["headline"] = article["headline"]
                 break
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    catalog["availabilityVersion"] = 2
     catalog["source"] += f" · Sleeper and ESPN as of {stamp}"
 
 
@@ -314,9 +359,14 @@ def main():
     snapshot = DATA / "imported.json"
     if args.if_stale and snapshot.exists():
         cached = json.loads(snapshot.read_text())
-        if cached.get("modelVersion") == 5 and cached.get("season") == args.season and cached.get("updatedAt"):
+        if cached.get("availabilityVersion") == 2 and cached.get("modelVersion") == 5 and cached.get("season") == args.season and cached.get("updatedAt"):
             refreshed = datetime.fromisoformat(cached["updatedAt"]).astimezone(ZoneInfo("America/New_York"))
-            if refreshed.date() == today and datetime.now(timezone.utc) - refreshed < timedelta(hours=4):
+            # Check again on the hourly tick after the final scheduled kickoff.
+            now = datetime.now(timezone.utc)
+            kickoffs = [datetime.fromisoformat(g["kickoff"]) for g in cached.get("schedule", [])
+                        if g["week"] == cached.get("projectionWeek")]
+            lifetime = timedelta(hours=1 if kickoffs and now >= max(kickoffs) else 4)
+            if refreshed.date() == today and now - refreshed < lifetime:
                 return
     base = "https://github.com/nflverse/nflverse-data/releases/download/"
     def source(path, asset):

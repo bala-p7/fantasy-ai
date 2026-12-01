@@ -10,60 +10,110 @@ type Catalog = { projectionWeek?: number | null; updatedAt?:string; aiEnabled:bo
 type Breakdown = {
   narrativeScore?:number; narrativeReasons?:string[]
   baseline:number; matchupImpact:number; roleImpact:number; availabilityImpact:number
-  events:{source:string; url:string; published:string; excerpt:string}[]
+  events:{playerId?:string; source:string; url:string; published:string; excerpt:string}[]
 }
 type Projection = Player & { breakdown?:Breakdown; rank:number; positionCount:number; recent:number; season:number; points:number; usage:number; availability:number; history:{week:number; points:number}[] }
 type Result = { sides:Projection[][]; totals:number[]; delta:number; title:string; explanation:string; notes:string[]; explanationSource:string }
+function pointChange(value: number) {
+  return (value > 0 ? 'adds ' : 'subtracts ') + Math.abs(value).toFixed(2) +
+    (Math.abs(value) === 1 ? ' point' : ' points')
+}
+
+function RecommendationDetails({result, mode}: {result: Result; mode: Mode}) {
+  const players = result.sides.flat()
+  const live = players.every(player => player.breakdown)
+  const availabilityNote = result.notes.find(note => /on bye|availability assumption|is listed as/.test(note))
+  const caveat = availabilityNote ?? result.notes.find(note => note.includes('no rated matchup'))
+  const eligibility = result.notes.some(note => note.includes('eligible for your lineup slot'))
+  return <div className="decision-details">
+    {players.map(player => {
+      const b = player.breakdown
+      const reasons = [...new Set(b?.narrativeReasons)]
+      // The refresh also attaches teammates’ reports as background evidence.
+      const reports = (b?.events ?? []).filter(event => event.playerId === player.id)
+      const hasNarrative = !!b && (b.roleImpact !== 0 || reasons.length > 0 || reports.length > 0)
+      if (mode === 'trade' && !hasNarrative) return null
+      return <div className="decision-player" key={player.id}>
+        <p><b>{player.name}</b>{b ? <>
+          {' starts at '}{b.baseline.toFixed(2)} baseline points.
+          {b.matchupImpact !== 0 && ' The matchup' + (player.opponent ? ' against ' + player.opponent : '') + ' ' + pointChange(b.matchupImpact) + '.'}
+          {b.roleImpact !== 0 && ' The narrative adjustment ' + pointChange(b.roleImpact) + '.'}
+          {b.availabilityImpact !== 0 && ' His availability ' + pointChange(b.availabilityImpact) + '.'}
+          {' His final projection is '}<b>{player.points.toFixed(2)} points.</b>
+        </> : <> averages {player.recent.toFixed(2)} points over his last three recorded games and {player.season.toFixed(2)} across the season.
+          His adjusted projection is <b>{player.points.toFixed(2)} points.</b></>}</p>
+        {b && hasNarrative && <div className="decision-narrative">
+          <p><b>Narrative{b.narrativeScore !== undefined && ' (' + b.narrativeScore + '/100)'}</b>
+            {' · '}{reasons.join(' ') || (reports.length ? 'Role reporting for ' + player.name + '.' : 'The model records a net effect without a player-specific reason.')}
+            {b.roleImpact === 0 && ' The net effect rounds to 0.00 points in this format.'}</p>
+          {reports.map(event => <p key={[event.url, event.excerpt].join('|')}>“{event.excerpt}” <a href={event.url} target="_blank" rel="noreferrer">{event.source} · {new Date(event.published).toLocaleDateString()}</a></p>)}
+        </div>}
+      </div>
+    })}
+    <p className="decision-context">{live
+      ? 'Workload favors the last four active games. Efficiency leans on earlier games.'
+      : 'Sample projections weight recent scoring 60% and season scoring 40%, then adjust for usage, matchup and availability.'}
+      {caveat && ' ' + caveat}
+      {eligibility && ' Check lineup eligibility across positions.'}
+    </p>
+  </div>
+}
+
 function comparisonTone(difference: number) {
   return difference > 0 ? ' ahead' : difference < 0 ? ' behind' : ''
 }
 
-function percentageChange(difference: number, baseline: number) {
-  if (difference === 0) return '0%'
-  if (baseline <= 0) return null
-  return (Math.abs(difference) / baseline).toLocaleString(undefined, {
-    style: 'percent', maximumFractionDigits: 1,
-  })
-}
-
-function RecentGames({sides}: {sides: Projection[][]}) {
-  const players = sides.flat().map(player => ({player, games: player.history.slice(-3)}))
-  const scores = players.flatMap(({games}) => games.map(game => game.points))
-  const min = Math.min(0, ...scores)
-  const max = Math.max(0, ...scores)
-  const range = max - min || 1
-  const percent = (points: number) => (points - min) / range * 100
+function RecentGames({sides, week}: {sides: Projection[][]; week?: number | null}) {
+  const [aligned, setAligned] = useState(true)
+  const players = sides.flat()
+  const latest = week ? week - 1 : Math.max(0, ...players.flatMap(p => p.history.map(g => g.week)))
+  const weeks = [latest - 2, latest - 1, latest].filter(w => w > 0)
+  const cards = players.map(player => ({
+    player,
+    games: aligned ? weeks.map(w => ({week: w, points: player.history.find(g => g.week === w)?.points}))
+      : player.history.slice(-3),
+  }))
+  const scores = cards.flatMap(card => card.games.flatMap(g => g.points ?? []))
+  const low = Math.floor(Math.min(0, ...scores) / 5) * 5
+  const high = Math.max(5, Math.ceil(Math.max(0, ...scores) / 5) * 5)
+  const range = high - low
+  const zero = -low / range * 100
 
   return <section className="recent-games" aria-labelledby="recent-games-heading">
-    <h3 id="recent-games-heading">Last 3 recorded games</h3>
-    <p className="recent-games-legend">Green is above and red is below the other selected players’ average that week. When no one else played, the bar uses the player’s season average.</p>
-    <div className="recent-games-grid">
-      {players.map(({player, games}, playerIndex) => <div className="recent-games-card" key={player.id}>
-        <h4>{player.name} <small>{player.position}</small></h4>
-        <ol>
-          {games.map(({week, points}, index) => {
-            const peers = players.filter(entry => entry.player.id !== player.id)
-              .flatMap(entry => entry.player.history.filter(game => game.week === week).map(game => game.points))
-            const baseline = peers.length ? peers.reduce((sum, score) => sum + score, 0) / peers.length : player.season
-            const tone = comparisonTone(Math.round((points - baseline) * 100))
-            const basis = peers.length ? 'other selected players that week' : 'own season average'
-            const comparison = (tone === ' ahead' ? 'Above' : tone === ' behind' ? 'Below' : 'Even with') + ' ' + basis
-            return <li key={week} title={comparison}>
-            <span>Week {week}</span>
-            <div className="recent-games-track" aria-hidden="true">
-              <span className="recent-games-zero" style={{bottom: percent(0) + '%'}} />
-              <span className={'recent-games-bar' + (points < 0 ? ' negative' : '') + tone}
-                style={{
-                  bottom: percent(Math.min(0, points)) + '%',
-                  height: Math.abs(points) / range * 100 + '%',
-                  animationDelay: (playerIndex * 65 + index * 90) + 'ms',
-                }} />
-            </div>
-            <strong>{points.toFixed(2)}<span className="sr-only"> points, {comparison}</span></strong>
-          </li>})}
-        </ol>
-      </div>)}
+    <div className="recent-heading">
+      <h3 id="recent-games-heading">Recent fantasy points</h3>
+      <div className="recent-window" role="group" aria-label="Chart time window">
+        <button aria-pressed={aligned} onClick={() => setAligned(true)}>Last 3 weeks</button>
+        <button aria-pressed={!aligned} onClick={() => setAligned(false)}>Last 3 games</button>
+      </div>
     </div>
+    <p className="recent-games-legend"><i className="above-key"/> Above <i className="below-key"/> Below</p>
+    <div className="recent-games-grid">{cards.map(({player, games}) =>
+      <div className="recent-games-card" key={player.id}>
+        <h4>{player.name} <small>{player.team} · {player.position}</small></h4>
+        {games.length ? <div className="recent-plot">
+          <div className="recent-axis" aria-hidden="true"><span>{high}</span><span>{low}</span></div>
+          <ol>{games.map(({week, points}) => {
+            const peers = players.filter(p => p.id !== player.id)
+              .flatMap(p => p.history.filter(g => g.week === week).map(g => g.points))
+            const baseline = peers.length ? peers.reduce((sum, score) => sum + score, 0) / peers.length : player.season
+            const tone = points === undefined ? '' : comparisonTone(Math.round((points - baseline) * 100))
+            const basis = peers.length ? 'peer average' : 'season average'
+            const description = points === undefined ? 'No recorded game'
+              : (tone === ' ahead' ? 'Above' : tone === ' behind' ? 'Below' : 'Even with') + ' ' + basis + ' of ' + baseline.toFixed(2) + ' points'
+            return <li key={week} title={description}>
+              <strong>{points?.toFixed(2) ?? '—'}<span className="sr-only"> {description}</span></strong>
+              <div className="recent-games-track" aria-hidden="true">
+                <span className="recent-games-zero" style={{bottom: zero + '%'}}/>
+                {points !== undefined && <span className={'recent-games-bar' + tone + (points < 0 ? ' negative' : '')}
+                  style={{bottom: (Math.min(0, points) - low) / range * 100 + '%', height: Math.abs(points) / range * 100 + '%'}}/>}
+              </div>
+              <span>Wk {week}</span>
+            </li>
+          })}</ol>
+        </div> : <p>No games recorded in this window.</p>}
+      </div>)}</div>
+    {cards.some(c => c.games.some(g => g.points === undefined)) && <p className="recent-missing">— No recorded game</p>}
   </section>
 }
 
@@ -117,6 +167,7 @@ function Workspace({catalog}:{catalog:Catalog}) {
   const index = useMemo(() => buildPlayerIndex(catalog.players), [catalog])
   const used = useMemo(() => sides.flat(), [sides])
   const [adding, setAdding] = useState<number | null>(null)
+  const [newPlayer, setNewPlayer] = useState<string | null>(null)
   const addButtons = useRef<(HTMLButtonElement | null)[]>([])
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState('')
@@ -137,8 +188,6 @@ function Workspace({catalog}:{catalog:Catalog}) {
   const tradePoints = result?.sides.flat().map(player => player.points) ?? []
   const tradeMin = Math.min(0, ...tradePoints)
   const tradeRange = (Math.max(0, ...tradePoints) - tradeMin) || 1
-  const edgePercent = result ? percentageChange(result.delta, mode === 'trade' ?
-    result.totals[0] : Math.min(...result.totals)) : null
   const recalculating = pending && !explain
 
   useEffect(() => {
@@ -147,6 +196,7 @@ function Workspace({catalog}:{catalog:Catalog}) {
       if (nextMode === mode) return
       setAdding(null)
       setExplain(false)
+      setNewPlayer(null)
       setMode(nextMode)
       if (nextMode === 'start') setSides(current => current.map(side => side.slice(0, 1)))
     }
@@ -183,17 +233,24 @@ function Workspace({catalog}:{catalog:Catalog}) {
           const projection = result?.sides[i]?.[0]
           const ready = !recalculating && projection?.id === player.id && result?.sides.every(group => group.length === 1)
           const difference = ready && result ? result.totals[i] - result.totals[1-i] : 0
-          return <article key={i} className={'duel-card duel-' + i + comparisonTone(difference)} aria-label={'Player ' + (i === 0 ? 'A' : 'B')}>
+          const flagged = player.bye || player.availability === 0
+          const status = player.bye ? 'Bye week' : player.injury || 'Unavailable'
+          const statusLabel = ({IR: 'Injured reserve', PUP: 'Physically unable to perform', Sus: 'Suspended'} as Record<string, string>)[status] ?? status
+          return <article key={i} className={'duel-card duel-' + i + (flagged ? ' zero-projection' : comparisonTone(difference))} aria-label={'Player ' + (i === 0 ? 'A' : 'B')}>
             <div className="duel-top"><span>{player.team} · {player.position}</span>
-              {difference !== 0 && <span className="start-pick">{difference > 0 ? 'Start pick' : 'Trails'}</span>}
+              {flagged ? <span className="availability-badge">{statusLabel}</span>
+                : difference !== 0 && <span className="start-pick">{difference > 0 ? 'Start pick' : 'Trails'}</span>}
             </div>
             <div className="duel-stat"><div>
               <small>Projected points</small>
-              {ready && projection ? <ProjectedScore points={projection.points}/> : <strong>—</strong>}
+              {flagged ? <strong>0.00</strong> : ready && projection ? <ProjectedScore points={projection.points}/> : <strong>—</strong>}
             </div><PlayerPortrait player={player} featured/></div>
             <div className="duel-identity"><PlayerPicker index={index} selected={player} used={used}
               label={'Player ' + (i === 0 ? 'A' : 'B')} choose={id => replaceSide(i,[id])}/>
-              <small>{player.opponent ? 'vs ' + player.opponent : 'Opponent unavailable'}{player.status && ' · ' + player.status}</small>
+              <small>{player.bye ? 'No game scheduled' : player.opponent ? 'vs ' + player.opponent : 'Opponent unavailable'}{!flagged && player.injury && ' · ' + player.injury}</small>
+              {flagged && <p className="availability-note">{player.bye
+                ? 'A bye week carries no projected points.'
+                : 'The availability rule sets this projection to zero while this designation applies.'}</p>}
             </div>
           </article>
         })}<span className="duel-vs" aria-hidden="true">vs</span></div>
@@ -209,10 +266,11 @@ function Workspace({catalog}:{catalog:Catalog}) {
             {side.map((id,j)=>{
           const p=catalog.players.find(p=>p.id===id)!
           const points = ready ? result.sides[i][j].points : null
-          return <div className="pick" key={j} id={'picked-' + i + '-' + j} tabIndex={-1}><PlayerPortrait player={p}/><div className="pickbody"><PlayerPicker index={index} selected={p} used={used}
+          return <div className={'pick trade-row' + (side.length === 1 ? ' solo' : '') + (newPlayer === id ? ' entering' : '')}
+            key={id} id={'picked-' + i + '-' + j} tabIndex={-1}><PlayerPortrait player={p} featured/><div className="pickbody"><PlayerPicker index={index} selected={p} used={used}
             label={(i===0?'First':'Second')+' side player '+(j+1)}
             choose={value=>replaceSide(i,side.map((v,k)=>k===j?value:v))}/>
-            <div className="trade-player-meta"><small>{p.position} · {p.team}</small>
+            <div className="trade-player-meta"><small>{p.position} · {p.team}{p.bye && ' · Bye week'}{p.injury && ' · ' + p.injury}</small>
               {points !== null && <strong>{points.toFixed(2)} pts</strong>}
             </div>
             {points !== null && <div className="trade-player-track" aria-hidden="true">
@@ -232,41 +290,34 @@ function Workspace({catalog}:{catalog:Catalog}) {
             if (event.key === 'Escape') requestAnimationFrame(() => addButtons.current[i]?.focus())
           }}><PlayerPicker index={index} used={used} label={'player to ' + (i === 0 ? 'give' : 'receive')}
             onDismiss={() => setAdding(null)} choose={id => {
+              setNewPlayer(id)
               replaceSide(i, [...side, id])
               setAdding(null)
               requestAnimationFrame(() => document.getElementById('picked-' + i + '-' + side.length)?.focus({preventScroll: true}))
             }}/></div>}
         </>}</article>
         })}</div>}
-        {result && !recalculating && <section className="projection-assumptions" aria-labelledby="projection-assumptions-heading">
-          <h2 id="projection-assumptions-heading">Assumptions and uncertainty</h2>
-          {result.sides[0][0].breakdown ? <>
-          <p>Workload emphasizes the last four active games. Efficiency emphasizes earlier games. Matchups compare each defense with its previous opponents’ expected production.</p>
-          <p>Narrative is scored from 0 to 100. A score of 50 is neutral. The signed points show the effect in your scoring format. Availability accounts for a player missing their own game.</p>
-          {result.sides.flat().map(p => p.breakdown?.narrativeReasons?.map(reason => <p key={p.id+reason}><b>{p.name}</b> · {reason}</p>))}
-          {result.sides.flat().map(p => p.breakdown?.events.map((e,i) => <p key={p.id+i}>{p.name} · {e.excerpt} <a href={e.url} target="_blank" rel="noreferrer">{e.source} · {new Date(e.published).toLocaleDateString()}</a></p>))}
-        </> : <p>Sample projections blend recent and season points, then apply usage and availability.</p>}
-          {result.notes.length > 0 && <ul>{result.notes.map(note => <li key={note}>{note}</li>)}</ul>}
-        </section>}
       </section>
       <section className="verdict" aria-label="Recommendation">
         {result && !recalculating ? <>
           <div className="verdict-body">
             <div className="verdict-label">{mode === 'start' ? 'Lineup recommendation' : 'Trade outlook'}</div>
             <h2 role="status">{result.title}</h2>
-            <p aria-live="polite">{result.explanation}</p>
-            <div className="verdict-source">{result.explanationSource} · {format}
-              {catalog.aiEnabled && <button disabled={pending} onClick={() => {setExplain(true); setRequest(n => n + 1)}}>
-                {pending ? 'Explaining…' : 'Explain decision ↗'}
-              </button>}
-            </div>
+            {explain && !pending ? <div aria-live="polite">
+              <p>{result.explanation}</p>
+              <RecommendationDetails result={result} mode={mode}/>
+              <div className="verdict-source">{result.explanationSource} · {format}</div>
+            </div> : <div className="verdict-source">
+              <button disabled={pending} onClick={() => {
+                setPending(true)
+                setExplain(true)
+              }}>{explain ? 'Explaining…' : 'Explain decision ↗'}</button>
+            </div>}
           </div>
           <div className="verdict-margin"><small>{mode === 'trade' ? 'Net weekly change' : 'Projected edge'}</small>
             <strong className={mode === 'trade' ? comparisonTone(result.delta).trim() : ''}>
-              {edgePercent !== null ? (mode === 'trade' && result.delta !== 0 ? (result.delta > 0 ? '+' : '−') : '') + edgePercent :
-                (mode === 'trade' ? result.delta : Math.abs(result.delta)).toFixed(2) + ' pts'}
+              {mode === 'trade' && result.delta !== 0 && (result.delta > 0 ? '+' : '−')}{Math.abs(result.delta).toFixed(2)} pts
             </strong>
-            {edgePercent !== null && <span>{mode === 'trade' && result.delta > 0 ? '+' : ''}{(mode === 'trade' ? result.delta : Math.abs(result.delta)).toFixed(2)} pts</span>}
           </div>
         </> : <div role="status" className="verdict-body"><div className="verdict-label">Recommendation</div>
           <p>{error || 'Calculating projections…'} {error && <button onClick={() => setRequest(n => n + 1)}>Retry</button>}</p>
@@ -274,7 +325,7 @@ function Workspace({catalog}:{catalog:Catalog}) {
       </section></div>
       {!result && !error && <section className="panel evidence evidence-loading" aria-hidden="true"><h2>Projection breakdown</h2><div/><div/></section>}
       {result&&<section className="panel evidence"><div className="sectionhead"><h2>Projection breakdown</h2><span className="meta">{format.toUpperCase()} · POINTS PER GAME</span></div>
-      <RecentGames key={JSON.stringify(result.sides.flat().map(p => [p.id, p.history.slice(-3)]))} sides={result.sides} />
+      <RecentGames sides={result.sides} week={catalog.projectionWeek}/>
       <div className={'scroll' + (recalculating ? ' awaiting' : '')}><table><thead><tr>{(result.sides[0][0].breakdown
           ? ['Player','Baseline','Matchup','Narrative','Availability','Projection']
           : ['Player','Season avg','Last 3 avg','Usage','Availability','Projection']).map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{result.sides.flat().map((p, i) => {

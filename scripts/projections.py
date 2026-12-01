@@ -439,7 +439,7 @@ def populate(catalog, week=None, prepared=None, historical=False):
                 continue
             p = dict(p,team=team,**state,bye=False,
                      opponent=game["away"] if game["home"]==team else game["home"])
-        if p["position"] not in PRIORS or (not rows and not p.get("depth")):
+        if p["position"] not in PRIORS or (not rows and not p.get("depth") and p.get("availability", 1)):
             continue
         team = p["team"]
         team_logs = [t for w,t in sorted(teams[team].items()) if w<week]

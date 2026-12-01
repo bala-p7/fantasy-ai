@@ -5,7 +5,9 @@ export type Player = {
   team: string
   position: string
   issue: string | null
-  status?: string
+  availability?: number
+  injury?: string
+  bye?: boolean
   gameCount?: number
   opponent: string | null
 }

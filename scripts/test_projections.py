@@ -1,5 +1,6 @@
 import unittest
 from collections import defaultdict
+from import_stats import sleeper_lookup, unavailable_status
 from projections import allocate, applicable, estimate, factor, narrative_score, populate
 
 
@@ -9,6 +10,19 @@ def back(pid, share, snap, out=False, represented=1):
 
 
 class ProjectionTests(unittest.TestCase):
+    def test_missing_gsis_availability(self):
+        record = dict(player_id="10", full_name="Test Player", team="LAR", position="QB",
+                      espn_id=42, injury_status=None, status="Injured Reserve")
+        lookup = sleeper_lookup({"10":record})
+        player = dict(id="00-01", name="Test Player", team="LA", position="QB")
+        for identity in ({}, {"sleeper_id":"10"}, {"espn_id":"42"}):
+            self.assertEqual(unavailable_status(lookup(dict(player, **identity))), "Injured Reserve")
+        for designation in ("Out","IR","PUP","Sus","Questionable","Doubtful","Probable"):
+            self.assertEqual(unavailable_status(dict(injury_status=designation, status="Active")), designation)
+        self.assertIsNone(unavailable_status(dict(injury_status="NA", status="Active")))
+        self.assertEqual(unavailable_status(dict(status="Suspended")), "Suspended")
+        self.assertFalse(sleeper_lookup({"10":record,"11":dict(record)})(player))
+
     def test_recent_weight_and_disjoint_windows(self):
         rows=[{"n":v,"d":1} for v in (10,1,2,3,4)]
         self.assertAlmostEqual(estimate(rows,"n","d"),.65*3+.35*10)
