@@ -225,3 +225,13 @@ __marimo__/
 node_modules/
 dist/
 data/imported.json
+
+# Local credentials, editor settings and generated data
+.env.*
+*.pem
+*.key
+.npmrc
+.DS_Store
+.vscode/
+.idea/
+data/tmp*

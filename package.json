@@ -1,10 +1,10 @@
 {
-  "name": "fantasy-ai",
+  "name": "fantasyai",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,8 @@
     "start": "vite preview",
     "test": "node --test server/*.test.js && python3 -m unittest discover -s scripts -p \"test_*.py\"",
     "data:refresh": "python3 scripts/import_stats.py --current-context",
-    "backtest": "node scripts/backtest.mjs"
+    "backtest": "node scripts/backtest.mjs",
+    "demo": "vite --mode demo"
   },
   "dependencies": {
     "react": "18.3.1",
@@ -21,8 +22,8 @@
   "devDependencies": {
     "@types/react": "18.3.31",
     "@types/react-dom": "18.3.7",
-    "tailwindcss": "3.4.19",
     "typescript": "5.9.3",
-    "vite": "5.4.21"
-  }
+    "vite": "7.3.8"
+  },
+  "description": "FantasyAI weekly fantasy football comparisons"
 }

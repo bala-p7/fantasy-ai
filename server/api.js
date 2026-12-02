@@ -5,8 +5,8 @@ const imported = new URL('../data/imported.json', import.meta.url)
 const demo = new URL('../data/demo.json', import.meta.url)
 let previousSnapshot
 let previousKey
-function catalog() {
-  const path = existsSync(imported) ? imported : demo
+function catalog(demoOnly) {
+  const path = !demoOnly && existsSync(imported) ? imported : demo
   const stat = statSync(path)
   const key = [path.href,stat.ino,stat.size,stat.mtimeMs].join('|')
   if (key !== previousKey) {
@@ -37,7 +37,9 @@ async function explain(result, context, env) {
   }
 }
 
-export function api(env) {
+export function api(env, demoOnly = false) {
+  // Bound paid explanation calls per server process. Scoring always remains available.
+  let explanationTimes = []
   return async (req, res, next) => {
     const path = req.url?.split('?')[0]
     if (!path?.startsWith('/api/')) return next()
@@ -46,7 +48,7 @@ export function api(env) {
       res.end(JSON.stringify(data))
     }
     try {
-      const data = catalog()
+      const data = catalog(demoOnly)
       if (path === '/api/players' && req.method === 'GET') {
         const {schedule, events, pregameArchive, teamHistory, ...publicCatalog} = data
         return send(200, { ...publicCatalog, aiEnabled: Boolean(env.OPENAI_API_KEY), players: data.players.map(player => {
@@ -55,6 +57,10 @@ export function api(env) {
         }) })
       }
       if (path !== '/api/analyze' || req.method !== 'POST') return send(404, {error:'Route unavailable.'})
+      if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host &&
+          req.headers.origin !== 'https://' + req.headers.host) return send(403, {error:'Origin unavailable.'})
+      if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json')
+        return send(415, {error:'Send a JSON comparison.'})
       let body = ''
       for await (const chunk of req) {
         body += chunk
@@ -65,7 +71,14 @@ export function api(env) {
         input = JSON.parse(body)
         result = analyze(input, data)
       } catch (error) { return send(400, { error: error.message }) }
-      if (input.explain === true) await explain(result, {source:data.source, period:data.period, mode:input.mode, format:input.format}, env)
+      if (input.explain === true && env.OPENAI_API_KEY) {
+        const now = Date.now()
+        explanationTimes = explanationTimes.filter(time => now - time < 3600000)
+        if (explanationTimes.length < 20) {
+          explanationTimes.push(now)
+          await explain(result, {source:data.source, period:data.period, mode:input.mode, format:input.format}, env)
+        }
+      }
       send(200, result)
     } catch { send(500, { error: 'Could not load player data.' }) }
   }

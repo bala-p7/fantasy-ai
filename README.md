@@ -1,12 +1,13 @@
-# Fieldwork — CSCE 289 Fantasy Sim
+# FantasyAI
 
-Fieldwork compares NFL start/sit decisions and weekly trade packages in Standard, Half PPR, and PPR leagues. Node 22+, Python 3.9+, and an internet connection are needed for live refreshes.
+FantasyAI compares NFL start/sit decisions and weekly trade packages in Standard, Half PPR, and PPR leagues. Node 22.12+, Python 3.9+, and an internet connection are needed for live refreshes.
 
 ```sh
 npm ci
-npm run data:refresh
-npm run dev
+npm run demo
 ```
+
+Open the local URL printed by Vite. The review demo uses the bundled sample catalog, skips live refreshes and runs without credentials. Try both Start/Sit and Trade Analyzer and switch the scoring format. For live NFL data, run `npm run data:refresh` followed by `npm run dev`. The web app requires the Node API at runtime. GitHub Pages alone can only serve its static files.
 
 Set `OPENAI_API_KEY` in the local, Git-ignored `.env` to enable reporting extraction. `OPENAI_MODEL` overrides the default model. Missing news or failed extraction gives a neutral reporting adjustment. The optional **Explain decision** button uses the same configuration.
 
