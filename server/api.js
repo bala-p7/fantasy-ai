@@ -37,7 +37,16 @@ async function explain(result, context, env) {
   }
 }
 
-export function api(env) {
+export function api(env, { explanationsPerHour = Infinity } = {}) {
+  const explanationTimes = []
+  function reserveExplanation() {
+    if (explanationsPerHour === Infinity) return true
+    const now = Date.now()
+    while (explanationTimes.length && now - explanationTimes[0] >= 3600000) explanationTimes.shift()
+    if (explanationTimes.length >= explanationsPerHour) return false
+    explanationTimes.push(now)
+    return true
+  }
   return async (req, res, next) => {
     const path = req.url?.split('?')[0]
     if (!path?.startsWith('/api/')) return next()
@@ -65,7 +74,13 @@ export function api(env) {
         input = JSON.parse(body)
         result = analyze(input, data)
       } catch (error) { return send(400, { error: error.message }) }
-      if (input.explain === true) await explain(result, {source:data.source, period:data.period, mode:input.mode, format:input.format}, env)
+      if (input.explain === true && env.OPENAI_API_KEY) {
+        if (reserveExplanation()) {
+          await explain(result, {source:data.source, period:data.period, mode:input.mode, format:input.format}, env)
+        } else {
+          result.notes.push('AI explanation limit reached. Showing the scoring model explanation.')
+        }
+      }
       send(200, result)
     } catch { send(500, { error: 'Could not load player data.' }) }
   }

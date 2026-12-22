@@ -34,3 +34,20 @@ npm run backtest -- "Half PPR"
 The walk-forward report gives weekly and pooled MAE by position. It evaluates active player-games with earlier history, starts at Week 2, and excludes the current slate. Team assignment comes from earlier roster records. Each held-out week uses earlier weeks only. Season-end corrections in provider files are possible. Refreshes retain the latest pre-kickoff availability, roster, and validated reporting per team/week. The backtest uses those archives where available. Weeks before collection began use neutral news and availability. A full-model historical column with those fallbacks does not measure the predictive value of news or injury redistribution.
 
 For offline NFL data, pass the season plus `--csv`, `--rosters-csv`, `--snaps-csv`, `--schedule-csv` and `--plays-gz` to the importer. Add `--current-context` only for the current season.
+
+## Deploy on Railway
+
+Connect this GitHub repository and select the branch containing the Dockerfile.
+Railway builds the image and runs the React app, Node API, and Python data
+refresh in one service. Generate a public domain under **Settings → Networking**
+and optionally use `/health` as the health check path.
+
+Add `OPENAI_API_KEY` as a sealed service variable, then redeploy. Use a dedicated
+OpenAI key with an enforced monthly spend limit. `OPENAI_MODEL` is optional.
+The server allows 30 on-demand explanation attempts per rolling hour per
+instance. Scheduled news extraction also uses the key and counts toward the
+OpenAI spend limit. The scoring model can continue when OpenAI rejects requests.
+
+The container serves the demo snapshot until a live import succeeds. Snapshot
+data is local to the container and is rebuilt after replacement. Set
+`REFRESH_NFL_DATA=0` to run a demo-only instance.

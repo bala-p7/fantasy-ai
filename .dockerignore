@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!tsconfig.json
+!postcss.config.js
+!vite.config.js
+!src/
+!src/**
+!server/
+!server/*.js
+!scripts/
+!scripts/*.py
+!scripts/news.mjs
+!data/
+!data/demo.json
